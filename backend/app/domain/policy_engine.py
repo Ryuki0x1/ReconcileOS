@@ -30,8 +30,9 @@ class TenantPolicyConfig:
             if value < 0:
                 raise ValueError(f"{name} must be nonnegative")
             object.__setattr__(self, name, value)
-        if self.threshold_combination_mode not in ("AND", "OR") or not isinstance(
-            self.inclusive_bounds, bool
+        if (
+            self.threshold_combination_mode not in ("AND", "OR")
+            or self.inclusive_bounds is not True
         ):
             raise ValueError("Invalid threshold configuration")
         if (
@@ -43,14 +44,11 @@ class TenantPolicyConfig:
         if (
             isinstance(self.required_approvals_high_value, bool)
             or not isinstance(self.required_approvals_high_value, int)
-            or self.required_approvals_high_value < 2
+            or self.required_approvals_high_value != 2
         ):
-            raise ValueError("High-value cases require at least two approvers")
-        if not self.eligible_approver_roles or any(
-            not isinstance(role, str) or not role
-            for role in self.eligible_approver_roles
-        ):
-            raise ValueError("At least one eligible approver role is required")
+            raise ValueError("High-value cases require exactly two approvers")
+        if self.eligible_approver_roles != ("finance_approver",):
+            raise ValueError("Exactly one finance_approver role is required")
 
 
 @dataclass(frozen=True)

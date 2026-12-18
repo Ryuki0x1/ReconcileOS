@@ -2,11 +2,13 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import sqlite3
+import time
 from contextlib import closing
 from copy import deepcopy
 from decimal import Decimal, InvalidOperation
-from threading import Lock
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -51,8 +53,6 @@ def _decimal_price_to_cents(raw: object) -> int:
     return -cents_abs if sign else cents_abs
 
 app = FastAPI()
-_lock = Lock()
-_chaos: dict[str, ChaosConfig] = {}
 
 
 def authenticate(x_erp_api_key: str = Header(default="")) -> None:
@@ -69,13 +69,29 @@ def authenticate(x_erp_api_key: str = Header(default="")) -> None:
         raise HTTPException(status_code=401, detail="Invalid ERP API key")
 
 
-def check_chaos(po_number: str) -> str:
-    with _lock:
-        config = _chaos.get(po_number)
-        if config and config.fail_503_count > 0:
-            config.fail_503_count -= 1
-            raise HTTPException(status_code=503, detail="Simulated ERP outage")
-        return config.schema_version if config else "v2"
+def _chaos_table(db: sqlite3.Connection) -> None:
+    db.execute("""CREATE TABLE IF NOT EXISTS chaos (
+        run_id TEXT NOT NULL, po_number TEXT NOT NULL, owner_token TEXT NOT NULL,
+        expires_at REAL NOT NULL, fail_count INTEGER NOT NULL, schema_version TEXT NOT NULL,
+        PRIMARY KEY (run_id, po_number))""")
+
+
+def check_chaos(po_number: str, run_id: str | None = None) -> str:
+    if not run_id:
+        return "v2"
+    failed = False
+    with closing(sqlite3.connect(os.getenv("LEGACY_ERP_STATE_DB", "/tmp/legacy_erp_state.db"))) as db, db:
+        _chaos_table(db)
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("DELETE FROM chaos WHERE expires_at <= ?", (time.time(),))
+        row = db.execute("SELECT fail_count, schema_version FROM chaos WHERE run_id = ? AND po_number = ?", (run_id, po_number)).fetchone()
+        if row and row[0] > 0:
+            db.execute("UPDATE chaos SET fail_count = fail_count - 1 WHERE run_id = ? AND po_number = ?", (run_id, po_number))
+            failed = True
+        version: str = row[1] if row else "v2"
+    if failed:
+        raise HTTPException(status_code=503, detail="Simulated ERP outage")
+    return version
 
 
 @app.get("/healthz")
@@ -84,19 +100,28 @@ def healthz() -> dict[str, Any]:
 
 
 @app.post("/erp/v1/chaos/configure", dependencies=[Depends(authenticate)])
-def configure(config: ChaosConfig) -> dict[str, Any]:
-    with _lock:
+def configure(config: ChaosConfig, x_chaos_run_id: str | None = Header(default=None)) -> dict[str, Any]:
+    run_id = x_chaos_run_id or config.owner_token
+    with closing(sqlite3.connect(os.getenv("LEGACY_ERP_STATE_DB", "/tmp/legacy_erp_state.db"))) as db, db:
+        _chaos_table(db)
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("DELETE FROM chaos WHERE expires_at <= ?", (time.time(),))
+        current = db.execute("SELECT owner_token FROM chaos WHERE run_id = ? AND po_number = ?", (run_id, config.po_number)).fetchone()
+        if current and current[0] != config.owner_token:
+            raise HTTPException(status_code=409, detail="Chaos fixture is already owned")
         if config.reset:
-            _chaos.pop(config.po_number, None)
-        _chaos[config.po_number] = config.model_copy(deep=True)
+            db.execute("DELETE FROM chaos WHERE run_id = ? AND po_number = ?", (run_id, config.po_number))
+            if config.fail_503_count == 0 and config.schema_version == "v2":
+                return {"status": "reset", "po_number": config.po_number}
+        db.execute("INSERT OR REPLACE INTO chaos VALUES (?, ?, ?, ?, ?, ?)", (run_id, config.po_number, config.owner_token, time.time() + config.ttl_seconds, config.fail_503_count, config.schema_version))
     return {"status": "configured", "po_number": config.po_number}
 
 
 @app.get("/erp/v1/purchase-orders/{po_number}", dependencies=[Depends(authenticate)])
-def purchase_order(po_number: str) -> dict[str, Any]:
-    version = check_chaos(po_number)
-    if po_number not in PURCHASE_ORDERS:
+def purchase_order(po_number: str, x_tenant_code: str = Header(default=""), x_chaos_run_id: str | None = Header(default=None)) -> dict[str, Any]:
+    if po_number not in PURCHASE_ORDERS or PURCHASE_ORDERS[po_number]["tenant_id"] != x_tenant_code:
         raise HTTPException(status_code=404, detail="Purchase order not found")
+    version = check_chaos(po_number, x_chaos_run_id if isinstance(x_chaos_run_id, str) else None)
     po = deepcopy(PURCHASE_ORDERS[po_number])
     po["schema_version"] = version
     if version == "v1":
@@ -117,11 +142,32 @@ def purchase_order(po_number: str) -> dict[str, Any]:
 
 
 @app.get("/erp/v1/goods-receipts/{po_number}", dependencies=[Depends(authenticate)])
-def goods_receipt(po_number: str) -> dict[str, Any]:
-    check_chaos(po_number)
-    if po_number not in RECEIPTS:
+def goods_receipt(po_number: str, x_tenant_code: str = Header(default=""), x_chaos_run_id: str | None = Header(default=None)) -> dict[str, Any]:
+    if po_number not in RECEIPTS or RECEIPTS[po_number]["tenant_id"] != x_tenant_code:
         raise HTTPException(status_code=404, detail="Goods receipt not found")
+    check_chaos(po_number, x_chaos_run_id if isinstance(x_chaos_run_id, str) else None)
     return deepcopy(RECEIPTS[po_number])
+
+
+@app.get("/erp/v1/invoices/{invoice_id}/posting-receipt", dependencies=[Depends(authenticate)])
+def posting_receipt(invoice_id: str, x_tenant_id: str = Header(),
+                    x_idempotency_key: str = Header()) -> dict[str, str]:
+    """Read a committed receipt; absence cannot rule out an in-flight write."""
+    for value in (x_tenant_id, x_idempotency_key):
+        if not re.fullmatch(r"[A-Za-z0-9_.:\-]{1,256}", value):
+            raise HTTPException(status_code=422, detail="Invalid receipt identity")
+    db_path = Path(os.getenv("LEGACY_ERP_STATE_DB", "/tmp/legacy_erp_state.db"))
+    try:
+        with closing(sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            row = db.execute(
+                "SELECT posting_id, payload_hash FROM postings WHERE tenant_id = ? AND invoice_id = ? AND idempotency_key = ?",
+                (x_tenant_id, invoice_id, x_idempotency_key),
+            ).fetchone()
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=503, detail="Receipt store unavailable") from exc
+    if row is None:
+        raise HTTPException(status_code=404, detail="Receipt not observed")
+    return {"erp_posting_id": str(row[0]), "payload_hash": str(row[1])}
 
 
 @app.post("/erp/v1/invoices/{invoice_id}/post-resolution", dependencies=[Depends(authenticate)])

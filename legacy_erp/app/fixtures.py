@@ -18,7 +18,7 @@ for code, number, tenant, vendor, sku, qty, price, received in _DATA:
     po_number = f"PO-{code}-{number}"
     PURCHASE_ORDERS[po_number] = {
         "po_number": po_number, "tenant_id": code.lower(), "tenant_name": tenant,
-        "vendor_code": f"V-{sku}", "vendor_name": vendor, "currency": "USD",
+        "vendor_code": "V-APX-100" if vendor == "Apex Components" else f"V-{sku}", "vendor_name": vendor, "currency": "USD",
         "items": [{"line_number": 1, "sku": sku, "quantity": qty, "unit_price": price}],
     }
     RECEIPTS[po_number] = {"po_number": po_number, "tenant_id": code.lower(),

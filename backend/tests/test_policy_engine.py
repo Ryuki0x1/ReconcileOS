@@ -1,6 +1,8 @@
 from decimal import Decimal
 from unittest import TestCase
 
+import pytest
+
 from app.domain.decimal_math import (
     GoodsReceiptLine,
     InvoiceLine,
@@ -34,9 +36,8 @@ def test_threshold_modes_bounds_and_exact_percentage():
     clean = scan_untrusted_text("")
     result = match()
     assert evaluate_policy(result, policy(), clean).status == "AUTO_APPROVED"
-    assert (
-        evaluate_policy(result, policy(inclusive=False), clean).status == "HITL_PAUSED"
-    )
+    with pytest.raises(ValueError):
+        policy(inclusive=False)
     assert (
         evaluate_policy(result, policy(pct="4.0", mode="OR"), clean).status
         == "AUTO_APPROVED"
@@ -80,6 +81,8 @@ def test_fail_closed_precedes_missing_evidence_and_dual_approval():
 
 
 def test_human_decisions_require_distinct_approvers_and_valid_amounts():
+    evaluation = evaluate_policy(match(), policy(dual="1250"), scan_untrusted_text(""))
+    assert evaluation.required_approvals == 2  # Exposure equals the threshold.
     args = {
         "case_status": "HITL_PAUSED",
         "scan_status": "CLEAN",
@@ -89,7 +92,7 @@ def test_human_decisions_require_distinct_approvers_and_valid_amounts():
         "checkpoint_version": 1,
         "policy_version": 1,
         "currency": "USD",
-        "required_approvals": 2,
+        "required_approvals": evaluation.required_approvals,
         "invoice_total": "1250",
         "eligible_payable_amount": "900",
     }
@@ -122,6 +125,21 @@ def test_human_decisions_require_distinct_approvers_and_valid_amounts():
     with TestCase().assertRaises(PermissionError):
         validate_human_decision("APPROVE_POST", **args)
     assert validate_human_decision("ESCALATE", **args).decision_outcome == "ESCALATED"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"required_approvals_high_value": 1},
+        {"required_approvals_high_value": 3},
+        {"inclusive_bounds": False},
+        {"eligible_approver_roles": ("tenant_admin",)},
+        {"eligible_approver_roles": ("finance_approver", "finance_approver")},
+    ],
+)
+def test_policy_contract_rejects_invalid_config(changes):
+    with pytest.raises(ValueError):
+        TenantPolicyConfig(1, "50", "2", "AND", "1000", **changes)
 
 
 def test_prior_approval_is_bound_to_complete_intent():

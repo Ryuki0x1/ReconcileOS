@@ -1,0 +1,19 @@
+{{- include "reconcileos.validate" . -}}
+{{- if .Values.erp.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "reconcileos.fullname" . }}-erp-state
+  labels:
+    {{- include "reconcileos.labels" . | nindent 4 }}
+    app.kubernetes.io/component: erp
+spec:
+  accessModes:
+    {{- toYaml .Values.erp.persistence.accessModes | nindent 4 }}
+  {{- if .Values.erp.persistence.storageClassName }}
+  storageClassName: {{ .Values.erp.persistence.storageClassName | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.erp.persistence.size | quote }}
+{{- end }}

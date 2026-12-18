@@ -1,0 +1,6 @@
+apiVersion: v2
+name: reconcileos
+description: Production Kubernetes chart for ReconcileOS multi-tenant invoice exception resolution (FastAPI, LangGraph HITL, pgvector PostgreSQL, Simulated Legacy ERP, and HITL Workbench SPA).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

@@ -1,0 +1,19 @@
+{{- if .Values.bundledPostgres.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "reconcileos.fullname" . }}-postgres
+  labels:
+    {{- include "reconcileos.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres
+spec:
+  type: ClusterIP
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+      protocol: TCP
+  selector:
+    {{- include "reconcileos.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres
+{{- end }}

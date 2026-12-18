@@ -17,7 +17,7 @@ def test_auth_receipts_and_validation():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://erp") as client:
             assert (await client.get('/healthz')).json() == {'status': 'ok', 'service': 'legacy_erp'}
             assert (await client.get('/erp/v1/purchase-orders/PO-ACME-1001')).status_code == 401
-            headers = {'X-ERP-API-Key': 'reconcileos_erp_dev_key'}
+            headers = {'X-ERP-API-Key': 'reconcileos_erp_dev_key', 'X-Tenant-Code': 'acme'}
             receipt = await client.get('/erp/v1/goods-receipts/PO-ACME-3003', headers=headers)
             assert receipt.json()['items'][0]['received_quantity'] == '75'
             assert (await client.get('/erp/v1/goods-receipts/missing', headers=headers)).status_code == 404
@@ -45,14 +45,14 @@ def test_durable_tenant_scoped_postings():
 
 
 def test_subcent_v1_rejected(monkeypatch):
-    from app.main import PURCHASE_ORDERS, _chaos, purchase_order
+    from app.main import PURCHASE_ORDERS, configure, purchase_order
     from app.schemas import ChaosConfig
     po = "subcent-test"
-    monkeypatch.setitem(PURCHASE_ORDERS, po, {"po_number": po, "vendor_code": "v", "vendor_name": "v", "currency": "USD", "items": [{"unit_price": "1.001"}]})
-    monkeypatch.setitem(_chaos, po, ChaosConfig(po_number=po, schema_version="v1"))
+    monkeypatch.setitem(PURCHASE_ORDERS, po, {"po_number": po, "tenant_id": "acme", "vendor_code": "v", "vendor_name": "v", "currency": "USD", "items": [{"unit_price": "1.001"}]})
+    configure(ChaosConfig(po_number=po, schema_version="v1"), "test-run")
     from fastapi import HTTPException
     with pytest.raises(HTTPException) as exc:
-        purchase_order(po)
+        purchase_order(po, "acme", "test-run")
     assert exc.value.status_code == 500
 
 
@@ -90,15 +90,15 @@ def test_large_subcent_price_rejected_at_low_precision(monkeypatch):
 
     from fastapi import HTTPException
 
-    from app.main import PURCHASE_ORDERS, _chaos, purchase_order
+    from app.main import PURCHASE_ORDERS, configure, purchase_order
     from app.schemas import ChaosConfig
     po = "large-subcent-test"
-    monkeypatch.setitem(PURCHASE_ORDERS, po, {"po_number": po, "vendor_code": "v", "vendor_name": "v", "currency": "USD", "items": [{"unit_price": "1234567890123456789012345.001"}]})
-    monkeypatch.setitem(_chaos, po, ChaosConfig(po_number=po, schema_version="v1"))
+    monkeypatch.setitem(PURCHASE_ORDERS, po, {"po_number": po, "tenant_id": "acme", "vendor_code": "v", "vendor_name": "v", "currency": "USD", "items": [{"unit_price": "1234567890123456789012345.001"}]})
+    configure(ChaosConfig(po_number=po, schema_version="v1"), "test-run")
     with localcontext() as ctx:
         ctx.prec = 6
         with pytest.raises(HTTPException) as exc:
-            purchase_order(po)
+            purchase_order(po, "acme", "test-run")
     assert exc.value.status_code == 500
 
 
@@ -115,7 +115,7 @@ def test_v1_cents_restrictive_context_and_aligned_bounds(monkeypatch):
 
     from fastapi import HTTPException
 
-    from app.main import PURCHASE_ORDERS, _chaos, purchase_order
+    from app.main import PURCHASE_ORDERS, configure, purchase_order
     from app.schemas import ChaosConfig
 
     restrictive = Context(
@@ -135,15 +135,16 @@ def test_v1_cents_restrictive_context_and_aligned_bounds(monkeypatch):
             po_num,
             {
                 "po_number": po_num,
+                "tenant_id": "acme",
                 "vendor_code": "v",
                 "vendor_name": "v",
                 "currency": "USD",
                 "items": [{"unit_price": price_str}],
             },
         )
-        monkeypatch.setitem(_chaos, po_num, ChaosConfig(po_number=po_num, schema_version="v1"))
+        configure(ChaosConfig(po_number=po_num, schema_version="v1"), "test-run")
         with localcontext(restrictive):
-            res = purchase_order(po_num)
+            res = purchase_order(po_num, "acme", "test-run")
         assert res["items"][0]["unit_cost_cents"] == expected_cents
 
     for bad_po, bad_price in (
@@ -156,13 +157,48 @@ def test_v1_cents_restrictive_context_and_aligned_bounds(monkeypatch):
             bad_po,
             {
                 "po_number": bad_po,
+                "tenant_id": "acme",
                 "vendor_code": "v",
                 "vendor_name": "v",
                 "currency": "USD",
                 "items": [{"unit_price": bad_price}],
             },
         )
-        monkeypatch.setitem(_chaos, bad_po, ChaosConfig(po_number=bad_po, schema_version="v1"))
+        configure(ChaosConfig(po_number=bad_po, schema_version="v1"), "test-run")
         with localcontext(restrictive), pytest.raises(HTTPException) as exc:
-            purchase_order(bad_po)
+            purchase_order(bad_po, "acme", "test-run")
         assert exc.value.status_code == 500
+
+
+def test_chaos_ownership_and_tenant_scope():
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://erp") as client:
+            headers = {"X-ERP-API-Key": "reconcileos_erp_dev_key", "X-Tenant-Code": "acme", "X-Chaos-Run-Id": "test-run"}
+            for kind in ("purchase-orders", "goods-receipts"):
+                assert (await client.get(f"/erp/v1/{kind}/PO-NSTAR-1001", headers=headers)).status_code == 404
+            config = {"po_number": "PO-ACME-1001", "schema_version": "v1", "owner_token": "run-a"}
+            assert (await client.post("/erp/v1/chaos/configure", headers=headers, json=config)).status_code == 200
+            assert (await client.post("/erp/v1/chaos/configure", headers=headers, json={**config, "owner_token": "run-b", "reset": True})).status_code == 409
+            assert (await client.post("/erp/v1/chaos/configure", headers=headers, json={**config, "schema_version": "v2", "reset": True})).status_code == 200
+    asyncio.run(scenario())
+
+
+def test_chaos_is_run_scoped_and_shared_across_reloaded_workers():
+    import importlib
+
+    import app.main as worker
+
+    async def scenario():
+        headers = {"X-ERP-API-Key": "reconcileos_erp_dev_key", "X-Tenant-Code": "acme"}
+        run_headers = {**headers, "X-Chaos-Run-Id": "run-a"}
+        po = "/erp/v1/purchase-orders/PO-ACME-1001"
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=worker.app), base_url="http://erp") as first:
+            response = await first.post("/erp/v1/chaos/configure", headers=run_headers, json={"po_number": "PO-ACME-1001", "owner_token": "owner", "schema_version": "v1", "fail_503_count": 1})
+            assert response.status_code == 200
+            assert (await first.get(po, headers=headers)).json()["schema_version"] == "v2"
+        restarted = importlib.reload(worker)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=restarted.app), base_url="http://erp") as second:
+            assert (await second.get(po, headers=run_headers)).status_code == 503
+            assert (await second.get(po, headers=run_headers)).json()["schema_version"] == "v1"
+            assert (await second.get(po, headers={**headers, "X-Chaos-Run-Id": "run-b"})).json()["schema_version"] == "v2"
+    asyncio.run(scenario())

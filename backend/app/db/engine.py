@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import (
 
 from app.config import get_settings
 
-REQUIRED_SCHEMA_REVISION = "0002_attempt_generation"
+REQUIRED_SCHEMA_REVISION = "0007_protocol_installation"
 
 
 async def verify_app_role_privileges(engine: AsyncEngine) -> None:
@@ -41,11 +41,11 @@ async def verify_app_role_privileges(engine: AsyncEngine) -> None:
                                 THEN has_table_privilege(current_user, c.oid,
                                          'DELETE, TRUNCATE, REFERENCES, TRIGGER')
                                      OR has_any_column_privilege(current_user, c.oid, 'REFERENCES')
-                            WHEN c.relname = 'audit_events'
+                            WHEN c.relname IN ('audit_events', 'erp_intent_owners')
                                 THEN has_table_privilege(current_user, c.oid,
                                          'UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
                                      OR has_any_column_privilege(current_user, c.oid, 'UPDATE, REFERENCES')
-                            WHEN c.relname = 'alembic_version'
+                            WHEN c.relname IN ('alembic_version', 'protocol_installation')
                                 THEN has_table_privilege(current_user, c.oid,
                                          'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
                                      OR has_any_column_privilege(current_user, c.oid,
@@ -83,8 +83,10 @@ async def verify_app_storage_ready(engine: AsyncEngine) -> None:
         ))).scalars().all())
         if revisions != [REQUIRED_SCHEMA_REVISION]:
             raise RuntimeError("Business schema revision mismatch")
+        # PostgreSQL tgtype flags: 5 is AFTER INSERT ROW, 19 is BEFORE UPDATE ROW.
         ready = (await connection.execute(text("""
             SELECT has_schema_privilege(current_user, 'public', 'USAGE')
+                AND has_table_privilege(current_user, 'public.protocol_installation', 'SELECT')
                 AND (SELECT count(*) = 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname = 'tenants')
                 AND (SELECT count(*) = 6 AND bool_and(
@@ -96,19 +98,38 @@ async def verify_app_storage_ready(engine: AsyncEngine) -> None:
                      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
                      AND c.relname IN ('tenant_policies', 'contracts', 'contract_chunks',
                                        'exception_cases', 'idempotency_records', 'eval_runs'))
-                AND (SELECT count(*) = 1 AND bool_and(
+                AND (SELECT count(*) = 2 AND bool_and(
                      c.relrowsecurity AND c.relforcerowsecurity AND
                      has_table_privilege(current_user, c.oid, 'SELECT') AND
                      has_table_privilege(current_user, c.oid, 'INSERT'))
                      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
-                     AND c.relname = 'audit_events')
+                     AND c.relname IN ('audit_events', 'erp_intent_owners'))
+                AND (SELECT count(*) = 2
+                     FROM pg_catalog.pg_trigger AS t
+                     WHERE t.tgrelid = 'public.idempotency_records'::regclass
+                     AND NOT t.tgisinternal AND t.tgenabled IN ('O', 'A')
+                     AND (
+                         (t.tgname = 'erp_intent_owner_required'
+                          AND t.tgfoid = to_regprocedure('public.check_erp_intent_owner()')
+                          AND t.tgtype = 5 AND t.tgdeferrable AND t.tginitdeferred)
+                         OR (t.tgname = 'erp_intent_identity_immutable'
+                             AND t.tgfoid = to_regprocedure('public.guard_erp_intent_identity()')
+                             AND t.tgtype = 19 AND NOT t.tgdeferrable
+                             AND t.tgattr = ''::int2vector)
+                     ))
                 AND EXISTS (
                      SELECT 1 FROM pg_attribute a
                      JOIN pg_class c ON c.oid = a.attrelid
                      JOIN pg_namespace n ON n.oid = c.relnamespace
                      WHERE n.nspname = 'public' AND c.relname = 'idempotency_records'
                      AND a.attname = 'attempt_generation' AND NOT a.attisdropped AND a.attnotnull)
+                AND EXISTS (
+                     SELECT 1 FROM pg_attribute a
+                     WHERE a.attrelid = 'public.idempotency_records'::regclass
+                     AND a.attname = 'erp_writer_protocol' AND NOT a.attisdropped
+                     AND NOT a.attnotnull AND NOT a.atthasdef
+                     AND a.atttypid = 'integer'::regtype)
                 AND (SELECT count(*) = 1 AND bool_and(
                      has_sequence_privilege(current_user, c.oid, 'USAGE') AND
                      has_sequence_privilege(current_user, c.oid, 'SELECT'))
@@ -126,6 +147,11 @@ async def verify_app_storage_ready(engine: AsyncEngine) -> None:
         await connection.execute(text(
             "SELECT 1 FROM public.idempotency_records WHERE attempt_generation >= 1 LIMIT 1"
         ))
+        epoch_rows = (await connection.execute(text(
+            "SELECT singleton, epoch FROM public.protocol_installation"
+        ))).all()
+        if len(epoch_rows) != 1 or epoch_rows[0][0] is not True or epoch_rows[0][1] is None:
+            raise RuntimeError("Protocol installation is not ready")
 
 
 @lru_cache

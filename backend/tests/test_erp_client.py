@@ -26,8 +26,8 @@ def test_drift_and_retry():
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://erp") as admin:
             await admin.post('/erp/v1/chaos/configure', headers={'X-ERP-API-Key': 'reconcileos_erp_dev_key'}, json={'po_number': 'PO-ACME-5005', 'fail_503_count': 2, 'schema_version': 'v1', 'reset': True})
-        async with LegacyERPClient('http://erp', 'reconcileos_erp_dev_key', transport=transport, base_backoff_seconds=0) as client:
-            po = await client.get_purchase_order('PO-ACME-5005')
+        async with LegacyERPClient('http://erp', 'reconcileos_erp_dev_key', transport=transport, base_backoff_seconds=0, chaos_run_id='legacy') as client:
+            po = await client.get_purchase_order('PO-ACME-5005', 'acme')
             assert str(po['items'][0]['unit_price']) == '12.50'
             assert [e.status_code for e in client.timeline_events] == [503, 503, 200]
             assert [e.attempt for e in client.timeline_events] == [1, 2, 3]
@@ -41,9 +41,9 @@ def test_exhaustion():
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url='http://erp') as admin:
             await admin.post('/erp/v1/chaos/configure', headers={'X-ERP-API-Key': 'reconcileos_erp_dev_key'}, json={'po_number': 'PO-ACME-5005', 'fail_503_count': 5, 'reset': True})
-        async with LegacyERPClient('http://erp', 'reconcileos_erp_dev_key', transport=transport, base_backoff_seconds=0) as client:
+        async with LegacyERPClient('http://erp', 'reconcileos_erp_dev_key', transport=transport, base_backoff_seconds=0, chaos_run_id='legacy') as client:
             with pytest.raises(ERPRetryExhaustedError) as exc:
-                await client.get_purchase_order('PO-ACME-5005')
+                await client.get_purchase_order('PO-ACME-5005', 'acme')
             assert exc.value.operation == 'get_purchase_order'
             assert len(exc.value.events) == 4
     run(scenario())
@@ -69,11 +69,11 @@ def test_idempotency_and_timeout():
 def test_reject_invalid_prices_and_versions(version, price):
     def handler(request):
         item = {"unit_cost_cents": price} if version == "v1" else {"unit_price": price}
-        return httpx.Response(200, json={"schema_version": version, "po_num": "p", "vendor_cd": "v", "supplier_name": "v", "ccy": "USD", "items": [item]})
+        return httpx.Response(200, json={"schema_version": version, "tenant_id": "acme", "po_num": "p", "vendor_cd": "v", "supplier_name": "v", "ccy": "USD", "items": [item]})
     async def scenario():
         async with LegacyERPClient("http://erp", "key", transport=httpx.MockTransport(handler)) as client:
             with pytest.raises(ValueError):
-                await client.get_purchase_order("p")
+                await client.get_purchase_order("p", "acme")
     run(scenario())
 
 
@@ -126,12 +126,12 @@ def test_v1_large_cents_ignore_ambient_precision():
 
     cents = 1234567890123456789012345678
     def handler(request):
-        return httpx.Response(200, json={"schema_version": "v1", "po_num": "p", "vendor_cd": "v", "supplier_name": "v", "ccy": "USD", "items": [{"unit_cost_cents": cents}]})
+        return httpx.Response(200, json={"schema_version": "v1", "tenant_id": "acme", "po_num": "p", "vendor_cd": "v", "supplier_name": "v", "ccy": "USD", "items": [{"unit_cost_cents": cents}]})
     async def scenario():
         async with LegacyERPClient("http://erp", "key", transport=httpx.MockTransport(handler)) as client:
             with localcontext() as ctx:
                 ctx.prec = 6
-                result = await client.get_purchase_order("p")
+                result = await client.get_purchase_order("p", "acme")
                 assert result["items"][0]["unit_price"] == Decimal("12345678901234567890123456.78")
     run(scenario())
 
@@ -315,6 +315,7 @@ def test_v1_cents_boundary_and_restrictive_decimal_context():
                 200,
                 json={
                     "schema_version": "v1",
+                    "tenant_id": "acme",
                     "po_num": "p",
                     "vendor_cd": "v",
                     "supplier_name": "v",
@@ -337,19 +338,181 @@ def test_v1_cents_boundary_and_restrictive_decimal_context():
             async with LegacyERPClient(
                 "http://erp", "key", transport=httpx.MockTransport(make_handler(12550))
             ) as client:
-                po = await client.get_purchase_order("p")
+                po = await client.get_purchase_order("p", "acme")
                 assert po["items"][0]["unit_price"] == Decimal("125.50")
 
             async with LegacyERPClient(
                 "http://erp", "key", transport=httpx.MockTransport(make_handler(MAX_V1_CENTS))
             ) as client:
-                po_max = await client.get_purchase_order("p")
+                po_max = await client.get_purchase_order("p", "acme")
                 assert po_max["items"][0]["unit_price"] == Decimal("10000000000000000000000000000.00")
 
             async with LegacyERPClient(
                 "http://erp", "key", transport=httpx.MockTransport(make_handler(MAX_V1_CENTS + 1))
             ) as client:
                 with pytest.raises(ValueError):
-                    await client.get_purchase_order("p")
+                    await client.get_purchase_order("p", "acme")
 
+    run(scenario())
+
+
+def test_cross_tenant_evidence_is_opaque():
+    async def scenario():
+        async with LegacyERPClient("http://erp", "reconcileos_erp_dev_key", transport=httpx.ASGITransport(app=app)) as client:
+            for method in (client.get_purchase_order, client.get_goods_receipt):
+                with pytest.raises(httpx.HTTPStatusError) as exc:
+                    await method("PO-NSTAR-1001", "acme")
+                assert exc.value.response.status_code == 404
+                with pytest.raises(httpx.HTTPStatusError) as exc:
+                    await method("PO-ACME-1001")
+                assert exc.value.response.status_code == 404
+        def fake(request):
+            return httpx.Response(200, json={"po_number": "PO-OTHER", "tenant_id": "nstar", "items": []})
+        async with LegacyERPClient("http://erp", "key", transport=httpx.MockTransport(fake)) as client:
+            with pytest.raises(httpx.HTTPStatusError) as exc:
+                await client.get_goods_receipt("PO-ACME-1001", "acme")
+            assert exc.value.response.status_code == 404
+    run(scenario())
+
+
+def test_posting_receipt_lookup_is_read_only_and_scoped(monkeypatch, tmp_path):
+    import hashlib
+    import json
+    import sqlite3
+
+    db_path = tmp_path / "receipts.db"
+    monkeypatch.setenv("LEGACY_ERP_STATE_DB", str(db_path))
+    monkeypatch.setenv("LEGACY_ERP_API_KEY", "key")
+    payload = {"tenant_id": "tenant-a", "decision": "APPROVE_POST", "payable_amount": "1.00", "currency": "USD", "note": "private caf?"}
+
+    async def scenario():
+        transport = httpx.ASGITransport(app=app)
+        async with LegacyERPClient("http://erp", "key", transport=transport, max_retries=0) as client:
+            with pytest.raises(ERPRetryExhaustedError):
+                await client.get_posting_receipt("tenant-a", "inv-1", "key-1")
+            assert not db_path.exists()
+            posting = await client.post_resolution("inv-1", "key-1", payload)
+            with sqlite3.connect(db_path) as db:
+                before = db.execute("SELECT * FROM postings").fetchall()
+            expected = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            assert before[0][3] == expected
+            assert before[0][3] != hashlib.sha256(json.dumps({**payload, "payable_amount": "2.00"}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            assert (await client.get_posting_receipt("tenant-a", "inv-1", "key-1"))["erp_posting_id"] == posting["erp_posting_id"]
+            for identity in (("tenant-b", "inv-1", "key-1"), ("tenant-a", "inv-2", "key-1"), ("tenant-a", "inv-1", "key-2")):
+                assert await client.get_posting_receipt(*identity) is None
+            with sqlite3.connect(db_path) as writer:
+                writer.execute("INSERT INTO postings VALUES (?, ?, ?, ?, ?)", ("tenant-a", "inv-2", "key-1", "hash", "pending"))
+                assert await client.get_posting_receipt("tenant-a", "inv-2", "key-1") is None
+                writer.rollback()
+            with sqlite3.connect(db_path) as db:
+                assert db.execute("SELECT * FROM postings").fetchall() == before
+        async with httpx.AsyncClient(transport=transport, base_url="http://erp") as raw:
+            path = "/erp/v1/invoices/inv-1/posting-receipt"
+            headers = {"X-Tenant-Id": "tenant-a", "X-Idempotency-Key": "key-1"}
+            assert (await raw.get(path, headers=headers)).status_code == 401
+            headers["X-ERP-API-Key"] = "key"
+            response = await raw.get(path, headers=headers)
+            assert response.json() == {"erp_posting_id": posting["erp_posting_id"], "payload_hash": before[0][3]}
+            headers["X-Idempotency-Key"] = "bad key"
+            assert (await raw.get(path, headers=headers)).status_code == 422
+    run(scenario())
+
+
+
+def test_historical_invoice_identifier_receipt_round_trip(monkeypatch, tmp_path):
+    import hashlib
+    import json
+    import sqlite3
+
+    db_path = tmp_path / "historical.db"
+    monkeypatch.setenv("LEGACY_ERP_STATE_DB", str(db_path))
+    monkeypatch.setenv("LEGACY_ERP_API_KEY", "key")
+    invoice = "Facture café 2024 " + "x" * 260
+    payload = {"tenant_id": "tenant-a", "decision": "APPROVE_POST", "payable_amount": "1.00", "currency": "USD", "note": ""}
+
+    async def scenario():
+        transport = httpx.ASGITransport(app=app)
+        async with LegacyERPClient("http://erp", "key", transport=transport, max_retries=0) as client:
+            posting = await client.post_resolution(invoice, "key-1", payload)
+            with sqlite3.connect(db_path) as db:
+                before = db.execute("SELECT * FROM postings").fetchall()
+            digest = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            assert before[0][:4] == ("tenant-a", invoice, "key-1", digest)
+            assert await client.get_posting_receipt("tenant-a", invoice, "key-1") == {
+                "erp_posting_id": posting["erp_posting_id"], "payload_hash": digest,
+            }
+            assert await client.get_posting_receipt("tenant-a", invoice + " ", "key-1") is None
+            with sqlite3.connect(db_path) as db:
+                assert db.execute("SELECT * FROM postings").fetchall() == before
+    run(scenario())
+
+
+def test_invoice_path_separator_and_dot_segment_limits(monkeypatch, tmp_path):
+    from urllib.parse import quote
+
+    monkeypatch.setenv("LEGACY_ERP_STATE_DB", str(tmp_path / "paths.db"))
+    monkeypatch.setenv("LEGACY_ERP_API_KEY", "key")
+    payload = {"tenant_id": "tenant-a", "decision": "APPROVE_POST", "payable_amount": "1.00", "currency": "USD", "note": ""}
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://erp") as raw:
+            headers = {"X-ERP-API-Key": "key", "X-Tenant-Id": "tenant-a", "X-Idempotency-Key": "key-1"}
+            for invoice in ("a/b", ".", ".."):
+                path = f"/erp/v1/invoices/{quote(invoice, safe='')}"
+                assert (await raw.post(path + "/post-resolution", headers=headers, json=payload)).status_code == 404
+                assert (await raw.get(path + "/posting-receipt", headers=headers)).status_code == 404
+    run(scenario())
+
+def test_run_scoped_chaos_is_invisible_to_normal_client():
+    async def scenario():
+        transport = httpx.ASGITransport(app=app)
+        async with LegacyERPClient("http://erp", "reconcileos_erp_dev_key", transport=transport, chaos_run_id="run-a", max_retries=0) as chaos:
+            await chaos.configure_chaos("PO-ACME-1001", fail_503_count=1, schema_version="v1", owner_token="owner")
+            async with LegacyERPClient("http://erp", "reconcileos_erp_dev_key", transport=transport) as normal:
+                assert (await normal.get_purchase_order("PO-ACME-1001", "acme"))["schema_version"] == "v2"
+                assert (await normal.get_goods_receipt("PO-ACME-1001", "acme"))["po_number"] == "PO-ACME-1001"
+            with pytest.raises(ERPRetryExhaustedError):
+                await chaos.get_purchase_order("PO-ACME-1001", "acme")
+            assert (await chaos.get_purchase_order("PO-ACME-1001", "acme"))["schema_version"] == "v1"
+    run(scenario())
+
+
+def test_simulator_transport_scopes_only_evidence_reads():
+    from app.services.simulator_service import _ChaosTransport
+    seen = []
+    def handler(request):
+        seen.append((request.url.path, request.headers.get("X-Chaos-Run-Id")))
+        return httpx.Response(200, json={})
+    async def scenario():
+        transport = _ChaosTransport(httpx.MockTransport(handler), "run-123")
+        async with httpx.AsyncClient(transport=transport, base_url="http://erp") as client:
+            await client.get("/erp/v1/purchase-orders/po")
+            await client.get("/erp/v1/goods-receipts/po")
+            await client.post("/erp/v1/invoices/inv/post-resolution")
+        assert seen == [("/erp/v1/purchase-orders/po", "run-123"), ("/erp/v1/goods-receipts/po", "run-123"), ("/erp/v1/invoices/inv/post-resolution", None)]
+    run(scenario())
+
+
+def test_simulator_cleanup_failure_does_not_change_committed_outcome(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from uuid import uuid4
+
+    from app.auth.rbac import Principal, Role
+    from app.services import simulator_service as service
+
+    async def scenario():
+        principal = Principal("user", uuid4(), Role.ANALYST, True)
+        monkeypatch.setattr(service, "get_settings", lambda: SimpleNamespace(legacy_erp_base_url="http://erp", legacy_erp_api_key="reconcileos_erp_dev_key"))
+        monkeypatch.setattr(service, "resolve_tenant_info", AsyncMock(return_value={"slug": "acme-industrial", "short_code": "ACME"}))
+        monkeypatch.setattr(service, "reserve_idempotency_key", AsyncMock(return_value={"action": "PROCEED_NEW", "attempt_generation": 1}))
+        complete = AsyncMock()
+        monkeypatch.setattr(service, "complete_idempotency_record", complete)
+        monkeypatch.setattr(service, "ingest_invoice_webhook", AsyncMock(return_value=SimpleNamespace(response={"status": "AUTO_APPROVED", "idempotency_outcome": "ACCEPTED", "case_id": "case"}, audit_event_id="audit", erp_retry_count=2)))
+        configure = AsyncMock(side_effect=[{}, RuntimeError("cleanup failed")])
+        monkeypatch.setattr(service.LegacyERPClient, "configure_chaos", configure)
+        result = await service.run_simulator_scenario(principal, idempotency_key="test-key", scenario_id="flaky_erp_503_schema_drift", erp_transport=httpx.MockTransport(lambda request: httpx.Response(200)))
+        assert result["final_status"] == "AUTO_APPROVED" and result["erp_retry_count"] == 2
+        assert complete.await_args.args[4] == "ACCEPTED"
+        assert configure.await_count == 2
     run(scenario())

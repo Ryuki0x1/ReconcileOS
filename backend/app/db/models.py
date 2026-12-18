@@ -1,3 +1,5 @@
+from uuid import UUID as PyUUID
+
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
@@ -20,7 +22,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
-from sqlalchemy.orm import registry
+from sqlalchemy.orm import Mapped, registry
 
 metadata = MetaData()
 uid = UUID(as_uuid=True)
@@ -45,6 +47,15 @@ def timestamps() -> list[Column]:  # type: ignore[type-arg]
             server_default=text("now()"),
         ),
     ]
+
+
+protocol_installation = Table(
+    "protocol_installation",
+    metadata,
+    Column("singleton", Boolean, primary_key=True),
+    Column("epoch", uid, nullable=False),
+    CheckConstraint("singleton = true", name="ck_protocol_installation_singleton"),
+)
 
 
 tenants = Table(
@@ -88,6 +99,14 @@ tenant_policies = Table(
     ),
     UniqueConstraint("tenant_id"),
     CheckConstraint("threshold_combination_mode IN ('AND', 'OR')"),
+    CheckConstraint(
+        "required_approvals_high_value = 2", name="ck_policy_two_approvals"
+    ),
+    CheckConstraint("inclusive_bounds = true", name="ck_policy_inclusive_bounds"),
+    CheckConstraint(
+        "eligible_approver_roles = ARRAY['finance_approver']::text[]",
+        name="ck_policy_approver_roles",
+    ),
 )
 contracts = Table(
     "contracts",
@@ -188,6 +207,7 @@ idempotency_records = Table(
     Column("request_hash", Text, nullable=False),
     Column("outcome", Text, nullable=False),
     Column("attempt_generation", Integer, nullable=False, server_default="1"),
+    Column("erp_writer_protocol", Integer),
     Column("erp_posting_id", Text),
     Column("response_json", JSONB),
     *timestamps(),
@@ -200,6 +220,15 @@ idempotency_records = Table(
         name="ck_idempotency_records_attempt_generation_positive",
     ),
 )
+erp_intent_owners = Table(
+    "erp_intent_owners",
+    metadata,
+    Column("intent_id", uid, ForeignKey("idempotency_records.id"), primary_key=True),
+    tenant_column(),
+    Column("case_id", uid, ForeignKey("exception_cases.id"), nullable=False),
+    Column("external_invoice_id", Text, nullable=False),
+)
+Index("ix_erp_intent_owners_case", erp_intent_owners.c.tenant_id, erp_intent_owners.c.case_id)
 audit_events = Table(
     "audit_events",
     metadata,
@@ -249,6 +278,13 @@ eval_runs = Table(
 
 # The metadata is shared by the ORM classes; migrations are frozen separately.
 mapper_registry = registry(metadata=metadata)
+
+
+@mapper_registry.mapped
+class ProtocolInstallation:
+    __table__ = protocol_installation
+    singleton: Mapped[bool]
+    epoch: Mapped[PyUUID]
 
 
 @mapper_registry.mapped

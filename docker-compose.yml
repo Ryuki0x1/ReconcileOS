@@ -26,6 +26,18 @@ services:
       APP_ENV: local
       DATABASE_URL_MIGRATOR: ${DATABASE_URL_MIGRATOR:-postgresql+psycopg://reconcileos_migrator:${MIGRATOR_DB_PASSWORD:-migrator_local_dev_pw}@postgres:5432/reconcileos}
       DATABASE_URL_CHECKPOINT_DDL: ${DATABASE_URL_CHECKPOINT_DDL:-postgresql://reconcileos_migrator:${MIGRATOR_DB_PASSWORD:-migrator_local_dev_pw}@postgres:5432/reconcileos?options=-csearch_path%3Dlanggraph_cp}
+  seed:
+    build: ./backend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: python -m app.services.seed_service
+    environment:
+      APP_ENV: local
+      DATABASE_URL_MIGRATOR: ${DATABASE_URL_MIGRATOR:-postgresql+psycopg://reconcileos_migrator:${MIGRATOR_DB_PASSWORD:-migrator_local_dev_pw}@postgres:5432/reconcileos}
+      DATABASE_URL_APP: ${DATABASE_URL_APP:-postgresql+psycopg://reconcileos_app:${APP_DB_PASSWORD:-app_local_dev_pw}@postgres:5432/reconcileos}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local_development_only_change_this_secret_key}
+      LEGACY_ERP_API_KEY: ${LEGACY_ERP_API_KEY:-reconcileos_erp_dev_key}
   legacy-erp:
     build: ./legacy_erp
     ports:
@@ -44,7 +56,7 @@ services:
   backend:
     build: ./backend
     depends_on:
-      migrate:
+      seed:
         condition: service_completed_successfully
       legacy-erp:
         condition: service_healthy
@@ -59,6 +71,8 @@ services:
       JWT_ISSUER: ${JWT_ISSUER:-reconcileos}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-reconcileos-api}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-120}
+      WEBHOOK_TENANT_SECRETS:
+      WEBHOOK_SUPPLIER_ATTESTING_TENANT_IDS:
       LEGACY_ERP_BASE_URL: http://legacy-erp:8001
       LEGACY_ERP_API_KEY: ${LEGACY_ERP_API_KEY:-reconcileos_erp_dev_key}
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
@@ -79,6 +93,21 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5173:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
 volumes:
   legacy_erp_data:
   postgres_data:

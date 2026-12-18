@@ -1,0 +1,162 @@
+{{- include "reconcileos.validate" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "reconcileos.fullname" . }}-api
+  labels:
+    {{- include "reconcileos.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  replicas: {{ .Values.replicaCount.api }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "reconcileos.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        {{- include "reconcileos.labels" . | nindent 8 }}
+        app.kubernetes.io/component: api
+        {{- if .Values.azure.workloadIdentity.enabled }}
+        azure.workload.identity/use: "true"
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "reconcileos.apiServiceAccountName" . | quote }}
+      automountServiceAccountToken: {{ .Values.azure.workloadIdentity.enabled }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.security.runAsUser | default 10001 }}
+        runAsGroup: {{ .Values.security.runAsGroup | default 10001 }}
+        fsGroup: {{ .Values.security.fsGroup | default 10001 }}
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: "{{ .Values.images.api.repository }}:{{ .Values.images.api.tag }}"
+          imagePullPolicy: {{ .Values.images.api.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          env:
+            - name: APP_ENV
+              value: {{ .Values.appEnv | quote }}
+            - name: DEMO_MODE
+              value: {{ .Values.demoMode | quote }}
+            - name: DATABASE_URL_APP
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "reconcileos.runtimeSecretName" . | quote }}
+                  key: {{ .Values.secrets.runtimeDatabaseUrlKey | quote }}
+            - name: DATABASE_URL_CHECKPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "reconcileos.runtimeSecretName" . | quote }}
+                  key: {{ .Values.secrets.checkpointDatabaseUrlKey | quote }}
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "reconcileos.runtimeSecretName" . | quote }}
+                  key: {{ .Values.secrets.jwtSecretKey | quote }}
+            - name: JWT_ISSUER
+              value: {{ .Values.jwt.issuer | quote }}
+            - name: JWT_AUDIENCE
+              value: {{ .Values.jwt.audience | quote }}
+            - name: JWT_EXPIRE_MINUTES
+              value: {{ .Values.jwt.expireMinutes | quote }}
+            - name: LEGACY_ERP_BASE_URL
+              value: {{ include "reconcileos.erpBaseUrl" . | quote }}
+            - name: LEGACY_ERP_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "reconcileos.runtimeSecretName" . | quote }}
+                  key: {{ .Values.secrets.legacyErpApiKey | quote }}
+            - name: LLM_PROVIDER
+              value: {{ .Values.llm.provider | quote }}
+            - name: AZURE_OPENAI_MODE
+              value: {{ .Values.azure.mode | quote }}
+            - name: AZURE_OPENAI_ENDPOINT
+              value: {{ .Values.azure.endpoint | quote }}
+            {{- if not .Values.azure.workloadIdentity.enabled }}
+            - name: AZURE_OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "reconcileos.runtimeSecretName" . | quote }}
+                  key: {{ .Values.secrets.azureOpenAiApiKey | quote }}
+                  optional: true
+            {{- end }}
+            - name: AZURE_OPENAI_API_VERSION
+              value: {{ .Values.azure.apiVersion | quote }}
+            - name: AZURE_OPENAI_DEPLOYMENT
+              value: {{ .Values.azure.deployment | quote }}
+            - name: AZURE_OPENAI_EMBEDDING_DEPLOYMENT
+              value: {{ .Values.azure.embeddingDeployment | quote }}
+            - name: AZURE_USE_WORKLOAD_IDENTITY
+              value: {{ .Values.azure.workloadIdentity.enabled | quote }}
+            - name: LANGSMITH_TRACING
+              value: {{ .Values.langsmith.tracing | quote }}
+            - name: LANGCHAIN_TRACING_V2
+              value: "false"
+            {{- if .Values.langsmith.tracing }}
+            - name: LANGSMITH_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "reconcileos.runtimeSecretName" . | quote }}
+                  key: {{ .Values.secrets.langsmithApiKey | quote }}
+                  optional: false
+            {{- end }}
+            - name: LANGSMITH_PROJECT
+              value: {{ .Values.langsmith.project | quote }}
+            {{- if .Values.webhooks.enabled }}
+            - name: WEBHOOK_TENANT_SECRETS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "reconcileos.runtimeSecretName" . | quote }}
+                  key: {{ .Values.webhooks.tenantSecretsKey | quote }}
+                  optional: true
+            - name: WEBHOOK_SUPPLIER_ATTESTING_TENANT_IDS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "reconcileos.runtimeSecretName" . | quote }}
+                  key: {{ .Values.webhooks.supplierAttestingTenantIdsKey | quote }}
+                  optional: true
+            {{- end }}
+            - name: LANGGRAPH_STRICT_MSGPACK
+              value: {{ .Values.langgraph.strictMsgpack | quote }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.resources.api | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
