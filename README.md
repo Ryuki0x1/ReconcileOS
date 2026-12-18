@@ -29,49 +29,80 @@ flowchart LR
 
 ## Local Quickstart (Docker Compose)
 
+**Prerequisites** — Git and Docker Engine with Compose v2 (`docker compose`).
+
 > `docker-compose.yml` is for local development only. Never reuse its default credentials outside `APP_ENV=local`.
 
-Start the full offline stack (`postgres`, `migrate`, `seed`, `legacy-erp`, `backend`, `frontend`):
+Start the full stack with mock AI and built-in local defaults. If you copy `.env.example`, follow the [local credential setup](docs/SELF_HOSTING.md#option-1-local-self-hosting-with-docker-compose).
 
-```powershell
-# Optional: copy .env.example to .env and set matching local passwords across
-# POSTGRES_PASSWORD/MIGRATOR_DB_PASSWORD/APP_DB_PASSWORD/CHECKPOINT_DB_PASSWORD
-# and every DATABASE_URL_* entry (see docs/DEPLOYMENT_RUNBOOK.md Section 2.1).
+```sh
+git clone https://github.com/Ryuki0x1/ReconcileOS.git
+cd ReconcileOS
 docker compose config --quiet
 docker compose up --build -d
 docker compose ps
 ```
 
-Verify service health:
+Once the backend is healthy, check the API, ERP, and frontend. Use `curl` in a POSIX shell:
 
-```powershell
-Invoke-RestMethod http://localhost:8000/readyz   # -> status=ready
-Invoke-RestMethod http://127.0.0.1:8001/healthz  # -> status=ok, service=legacy_erp
-Invoke-RestMethod http://localhost:5173/healthz  # -> ok
+```sh
+curl -fsS http://localhost:8000/healthz
+curl -fsS http://localhost:8000/readyz
+curl -fsS http://127.0.0.1:8001/healthz
+curl -fsS http://localhost:5173/healthz
 ```
 
-Open the HITL Operations Workbench at **`http://localhost:5173`**.
-
-For Vite hot-reload development against the running Compose backend:
+Or use PowerShell:
 
 ```powershell
+Invoke-RestMethod http://localhost:8000/healthz
+Invoke-RestMethod http://localhost:8000/readyz
+Invoke-RestMethod http://127.0.0.1:8001/healthz
+Invoke-RestMethod http://localhost:5173/healthz
+```
+
+Open the HITL Operations Workbench at **<http://localhost:5173>**.
+
+### 2-Minute First-Run Tour
+
+- Choose **Acme Industrial (ACME)** and the `finance_approver` role.
+- Run **Contract-tier price variance** and follow **Open source citation** to the contract evidence.
+- Run **Partial delivery / short-pay**, submit **Short-Pay** for `600.00`, review the decision receipt, and inspect the append-only **Audit** trail.
+- Open **Eval & guardrails**, select **Run Golden Eval**, and inspect the scorecard. [Full walkthrough](docs/SELF_HOSTING.md#step-by-step-usage-walkthrough)
+
+For Vite hot reload with Node.js 22.12+, run:
+
+```sh
 docker compose stop frontend
+npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Tear down containers and local volumes:
+Use `docker compose down` to stop the stack. `docker compose down -v` also deletes the local PostgreSQL and ERP data volumes.
 
-```powershell
-docker compose down -v
-```
+## Self-Hosting & Deployment Options
+
+| Option | Use it for | Guide |
+| :--- | :--- | :--- |
+| Local Offline Compose | First runs, development, and demos with mock AI | [Compose setup](docs/SELF_HOSTING.md#option-1-local-self-hosting-with-docker-compose) |
+| Azure OpenAI / AI Foundry | Hosted structured proposals and embeddings with API key or Entra ID authentication | [Azure setup](docs/SELF_HOSTING.md#option-2-self-hosting-with-azure-openai--azure-ai-foundry) |
+| Kubernetes via Helm | Production with external PostgreSQL 16, split Secrets, and TLS ingress | [Helm setup](docs/SELF_HOSTING.md#option-3-self-hosting-on-kubernetes-via-helm) |
+
+See the [Self-Hosting Guide](docs/SELF_HOSTING.md) for setup and the [Deployment Runbook](docs/DEPLOYMENT_RUNBOOK.md) for upgrades, rollback, and incident response.
 
 ## Verification & Test Commands
 
 ```powershell
-# Backend & Legacy ERP lint and strict type checks
+# Lint from the repository root
 ruff check backend legacy_erp
-mypy --strict backend/app
-mypy --strict legacy_erp/app
+
+# Type-check each service separately because both use a top-level app package
+Push-Location backend
+mypy --strict app
+Pop-Location
+Push-Location legacy_erp
+mypy --strict app
+Pop-Location
 
 # Test suites (backend integration tests require PostgreSQL 16 + pgvector)
 pytest backend/tests -v
@@ -95,6 +126,7 @@ docker compose config --quiet
 | [`postgres/`](postgres/) | PostgreSQL 16 + `pgvector` Dockerfile and 4-role initialization script |
 | [`deploy/helm/reconcileos/`](deploy/helm/reconcileos/) | Kubernetes Helm v2 chart (`reconcileos` `0.1.0`) with split Secrets/SAs, NetworkPolicies, migrator hooks, and Azure Workload Identity support |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | 5-job SHA-pinned GitHub Actions CI pipeline |
+| [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md) | Compose, Azure OpenAI / AI Foundry, Helm, and the first-run Workbench walkthrough |
 | [`docs/DEPLOYMENT_RUNBOOK.md`](docs/DEPLOYMENT_RUNBOOK.md) | FDE deployment, Azure override, Helm cutover/rollback, and incident runbook |
 | [`docs/webhook-supplier-attestation.md`](docs/webhook-supplier-attestation.md) | Signed webhook supplier-attestation trust boundary |
 | [`docs/adr/001-rls-tenant-isolation.md`](docs/adr/001-rls-tenant-isolation.md) | ADR-001: PostgreSQL Forced Row-Level Security for Multi-Tenant Isolation |
