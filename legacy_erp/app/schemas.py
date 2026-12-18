@@ -8,6 +8,8 @@ class ChaosConfig(BaseModel):
     fail_503_count: int = Field(default=0, ge=0)
     schema_version: Literal["v1", "v2"] = "v2"
     reset: bool = False
+    owner_token: str = Field(default="legacy", min_length=1, max_length=128)
+    ttl_seconds: int = Field(default=300, ge=1, le=900)
 
 
 class Resolution(BaseModel):

@@ -1,0 +1,193 @@
+# ReconcileOS Helm values.
+# Never commit plaintext credentials here. Create two Kubernetes Secrets
+# out-of-band (or let the defaults below name them):
+#   - secrets.runtimeExistingSecret: runtime/API/ERP keys (DATABASE_URL_APP,
+#     DATABASE_URL_CHECKPOINT, JWT_SECRET_KEY, LEGACY_ERP_API_KEY, optional
+#     AZURE_OPENAI_API_KEY, optional LANGSMITH_API_KEY, optional
+#     WEBHOOK_TENANT_SECRETS, optional WEBHOOK_SUPPLIER_ATTESTING_TENANT_IDS).
+#   - secrets.migratorExistingSecret: migration/DDL keys (DATABASE_URL_MIGRATOR,
+#     DATABASE_URL_CHECKPOINT_DDL). Bundled development PostgreSQL also reads its
+#     POSTGRES_PASSWORD, MIGRATOR_DB_PASSWORD, APP_DB_PASSWORD, and
+#     CHECKPOINT_DB_PASSWORD bootstrap keys from this Secret.
+
+nameOverride: ""
+fullnameOverride: ""
+
+imagePullSecrets: []
+
+replicaCount:
+  api: 2
+  erp: 1
+  frontend: 2
+
+images:
+  api:
+    repository: ghcr.io/reconcileos/api
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  erp:
+    repository: ghcr.io/reconcileos/legacy-erp
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  frontend:
+    repository: ghcr.io/reconcileos/frontend
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+
+# Names and key names of the pre-created runtime and migration Secrets. The
+# chart never renders credential values. Runtime and migrator Secret names,
+# service account names, and runtime/migrator key names must remain distinct.
+secrets:
+  runtimeExistingSecret: "reconcileos-runtime-secrets"
+  migratorExistingSecret: "reconcileos-migrator-secrets"
+  runtimeDatabaseUrlKey: DATABASE_URL_APP
+  checkpointDatabaseUrlKey: DATABASE_URL_CHECKPOINT
+  migratorDatabaseUrlKey: DATABASE_URL_MIGRATOR
+  checkpointDdlDatabaseUrlKey: DATABASE_URL_CHECKPOINT_DDL
+  jwtSecretKey: JWT_SECRET_KEY
+  legacyErpApiKey: LEGACY_ERP_API_KEY
+  postgresPasswordKey: POSTGRES_PASSWORD
+  migratorPasswordKey: MIGRATOR_DB_PASSWORD
+  appPasswordKey: APP_DB_PASSWORD
+  checkpointPasswordKey: CHECKPOINT_DB_PASSWORD
+  azureOpenAiApiKey: AZURE_OPENAI_API_KEY
+  langsmithApiKey: LANGSMITH_API_KEY
+
+# Externally managed PostgreSQL 16 + pgvector endpoint. Connection DSNs live in
+# the Secrets; only the mode and port are needed here (port is wired into
+# NetworkPolicy egress). Exactly one of externalDatabase.enabled or
+# bundledPostgres.enabled must be true.
+externalDatabase:
+  enabled: true
+  port: 5432
+
+# Optional development/demo PostgreSQL StatefulSet using the pgvector image.
+# Leave disabled for production; externalDatabase is the production path.
+bundledPostgres:
+  enabled: false
+  database: reconcileos
+  image: "pgvector/pgvector:1.0.0-pg16"
+  storageSize: 10Gi
+  storageClassName: ""
+
+appEnv: prod
+demoMode: false
+
+langgraph:
+  strictMsgpack: true
+
+llm:
+  provider: mock
+
+azure:
+  mode: classic
+  endpoint: ""
+  apiVersion: "2024-10-21"
+  deployment: "gpt-4o-mini"
+  embeddingDeployment: "text-embedding-3-small"
+  workloadIdentity:
+    enabled: false
+    clientId: ""
+
+langsmith:
+  tracing: false
+  project: "reconcileos-fde"
+
+# Inbound webhook configuration. When enabled, WEBHOOK_TENANT_SECRETS and
+# WEBHOOK_SUPPLIER_ATTESTING_TENANT_IDS are read from optional keys in the
+# runtime Secret (WEBHOOK_SUPPLIER_ATTESTING_TENANT_IDS holds a JSON array of
+# canonical tenant UUIDs).
+webhooks:
+  enabled: false
+  tenantSecretsKey: WEBHOOK_TENANT_SECRETS
+  supplierAttestingTenantIdsKey: WEBHOOK_SUPPLIER_ATTESTING_TENANT_IDS
+
+security:
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+
+# Legacy ERP persists its SQLite ledger on a dedicated ReadWriteOnce PVC.
+erp:
+  persistence:
+    enabled: true
+    size: "1Gi"
+    storageClassName: ""
+    accessModes:
+      - ReadWriteOnce
+
+resources:
+  api:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  erp:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  frontend:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+  migration:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  postgres:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+networkPolicy:
+  enabled: true
+  # Label selectors must be non-empty. These narrow ingress traffic to the
+  # ingress-controller namespace and DNS egress to kube-system/kube-dns.
+  ingressNamespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: ingress-nginx
+  dnsNamespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: kube-system
+  dnsPodSelector:
+    matchLabels:
+      k8s-app: kube-dns
+  # External PostgreSQL egress destination CIDRs. Must be non-empty and must not
+  # contain any IPv4 /0 prefix (e.g. 0.0.0.0/0) when externalDatabase.enabled
+  # and networkPolicy.enabled. Every entry must use a /1-/32 prefix.
+  externalDatabaseCidrs:
+    - 10.0.0.0/8
+  # Standard Kubernetes NetworkPolicy has no portable FQDN rules. To allow API
+  # egress to Azure OpenAI / Foundry (or LangSmith) endpoints, list their CIDR
+  # ranges here, or enforce FQDN policy with a supported CNI or route traffic
+  # through a controlled egress proxy/gateway.
+  azureEgressCidrs: []
+
+serviceAccount:
+  api:
+    create: true
+    name: ""
+    annotations: {}
+  migrator:
+    create: true
+    name: ""
+    annotations: {}
+
+jwt:
+  issuer: "reconcileos"
+  audience: "reconcileos-api"
+  expireMinutes: 120

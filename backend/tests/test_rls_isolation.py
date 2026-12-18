@@ -193,6 +193,30 @@ async def test_checkpoint_round_trip(integration_urls: dict[str, str]) -> None:
             await saver.adelete_thread(thread_id)
 
 
+async def test_checkpoint_writer_lock_contention_and_release(
+    integration_urls: dict[str, str],
+) -> None:
+    from langgraph.checkpoint.base import empty_checkpoint
+
+    from app.db.checkpoint import CheckpointWriterBusy, checkpoint_saver
+
+    thread_id = str(uuid4())
+    config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
+    with pytest.raises(RuntimeError, match="release on error"):
+        async with checkpoint_saver(exclusive_thread_id=thread_id) as saver:
+            with pytest.raises(CheckpointWriterBusy):
+                async with checkpoint_saver(exclusive_thread_id=thread_id):
+                    pytest.fail("same thread acquired twice")
+            async with checkpoint_saver(exclusive_thread_id=str(uuid4())):
+                pass
+            await saver.aput(config, empty_checkpoint(),
+                             {"source": "input", "step": 0, "parents": {}}, {})
+            raise RuntimeError("release on error")
+    async with checkpoint_saver(exclusive_thread_id=thread_id) as saver:
+        assert await saver.aget_tuple(config) is not None
+        await saver.adelete_thread(thread_id)
+
+
 async def test_role_guards_reject_migrator(integration_urls: dict[str, str]) -> None:
     from app.db.checkpoint import verify_checkpoint_role_privileges
     from app.db.engine import verify_app_role_privileges
@@ -406,6 +430,12 @@ async def test_exhaustive_privilege_drift_and_business_readiness(
             "REVOKE UPDATE ON SEQUENCE public.audit_events_seq_id_seq FROM reconcileos_app",
         ),
     )
+    app_drift_cases += (
+        ("GRANT UPDATE ON public.erp_intent_owners TO reconcileos_app",
+         "REVOKE UPDATE ON public.erp_intent_owners FROM reconcileos_app"),
+        ("GRANT UPDATE (case_id) ON public.erp_intent_owners TO reconcileos_app",
+         "REVOKE UPDATE (case_id) ON public.erp_intent_owners FROM reconcileos_app"),
+    )
     cp_drift_cases = (
         (
             "GRANT SELECT (id) ON public.exception_cases TO reconcileos_checkpoint",
@@ -421,6 +451,22 @@ async def test_exhaustive_privilege_drift_and_business_readiness(
         ),
     )
     readiness_drift_cases = (
+        (
+            "ALTER TABLE public.idempotency_records ALTER COLUMN erp_writer_protocol SET DEFAULT 1",
+            "ALTER TABLE public.idempotency_records ALTER COLUMN erp_writer_protocol DROP DEFAULT",
+        ),
+        (
+            "ALTER TABLE public.idempotency_records DISABLE TRIGGER erp_intent_owner_required",
+            "ALTER TABLE public.idempotency_records ENABLE TRIGGER erp_intent_owner_required",
+        ),
+        (
+            "ALTER TABLE public.idempotency_records ENABLE REPLICA TRIGGER erp_intent_identity_immutable",
+            "ALTER TABLE public.idempotency_records ENABLE TRIGGER erp_intent_identity_immutable",
+        ),
+        ("REVOKE INSERT ON public.erp_intent_owners FROM reconcileos_app",
+         "GRANT INSERT ON public.erp_intent_owners TO reconcileos_app"),
+        ("ALTER TABLE public.erp_intent_owners NO FORCE ROW LEVEL SECURITY",
+         "ALTER TABLE public.erp_intent_owners FORCE ROW LEVEL SECURITY"),
         (
             "REVOKE UPDATE ON public.idempotency_records FROM reconcileos_app",
             "GRANT UPDATE ON public.idempotency_records TO reconcileos_app",
@@ -662,7 +708,7 @@ async def test_stale_checkpoint_schema_fails_readiness(
         async with admin.begin() as conn:
             await conn.execute(text("SET ROLE reconcileos_owner"))
             await conn.execute(
-                text("ALTER TABLE langgraph_cp.checkpoint_writes DROP COLUMN task_path")
+                text("ALTER TABLE langgraph_cp.checkpoint_writes RENAME COLUMN task_path TO task_path_stale")
             )
         try:
             async with await AsyncConnection.connect(cp_url) as cp_conn:
@@ -676,7 +722,7 @@ async def test_stale_checkpoint_schema_fails_readiness(
             async with admin.begin() as conn:
                 await conn.execute(text("SET ROLE reconcileos_owner"))
                 await conn.execute(
-                    text("ALTER TABLE langgraph_cp.checkpoint_writes ADD COLUMN IF NOT EXISTS task_path TEXT NOT NULL DEFAULT ''")
+                    text("ALTER TABLE langgraph_cp.checkpoint_writes RENAME COLUMN task_path_stale TO task_path")
                 )
 
         async with await AsyncConnection.connect(cp_url) as cp_conn:

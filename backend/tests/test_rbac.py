@@ -9,6 +9,13 @@ from app.auth.rbac import Role, get_capabilities
 from app.config import Settings
 
 
+@pytest.mark.parametrize("role", list(Role))
+def test_demo_capabilities_disabled(role):
+    caps = get_capabilities(role, demo_mode=False)
+    assert not caps["run_simulator"] and not caps["run_evals"]
+    assert caps["read_scorecard"]
+
+
 @pytest.mark.parametrize(
     "role,finance,edit,escalate,sim",
     [

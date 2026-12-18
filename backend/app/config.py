@@ -1,6 +1,7 @@
 import re
 from functools import lru_cache
 from typing import Literal
+from uuid import UUID
 
 from psycopg import ProgrammingError
 from psycopg.conninfo import conninfo_to_dict
@@ -79,6 +80,9 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 120
     legacy_erp_base_url: str = "http://legacy-erp:8001"
     legacy_erp_api_key: str = ""
+    webhook_tenant_secrets: dict[str, str] = {}
+    webhook_supplier_attesting_tenant_ids: set[str] = set()
+    webhook_replay_window_seconds: int = 300
     llm_provider: Literal["mock", "azure"] = "mock"
     azure_openai_mode: Literal["classic", "foundry_v1"] = "classic"
     azure_openai_endpoint: str = ""
@@ -109,6 +113,24 @@ class Settings(BaseSettings):
                 self.database_url_checkpoint_ddl,
             ),
         )
+        if not 1 <= self.webhook_replay_window_seconds <= 300:
+            raise ValueError("webhook replay window must be between 1 and 300 seconds")
+        if len(set(self.webhook_tenant_secrets.values())) != len(self.webhook_tenant_secrets):
+            raise ValueError("webhook tenant secrets must be unique")
+        for tenant_id, secret in self.webhook_tenant_secrets.items():
+            if str(UUID(tenant_id)) != tenant_id:
+                raise ValueError("webhook tenant IDs must be canonical UUIDs")
+            if len(secret.encode()) < 32 or not secret.isascii():
+                raise ValueError("webhook tenant secrets must contain at least 32 ASCII bytes")
+            if self.app_env != "local" and any(
+                marker in secret.lower() for marker in ("change-me", "change_me", "placeholder", "local_development")
+            ):
+                raise ValueError("a non-placeholder webhook tenant secret is required")
+        for tenant_id in self.webhook_supplier_attesting_tenant_ids:
+            if str(UUID(tenant_id)) != tenant_id:
+                raise ValueError("attesting tenant IDs must be canonical UUIDs")
+            if tenant_id not in self.webhook_tenant_secrets:
+                raise ValueError("attesting tenant must have a webhook secret")
         if self.app_env != "local":
             key = self.jwt_secret_key.strip().lower()
             if any(

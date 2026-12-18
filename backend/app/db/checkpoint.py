@@ -1,3 +1,4 @@
+import hashlib
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -99,8 +100,23 @@ async def verify_checkpoint_storage_ready(connection: AsyncConnection[Any]) -> N
     )
 
 
+class CheckpointWriterBusy(Exception):
+    """Another connection owns this workflow's checkpoint writer lock."""
+
+
+def _writer_lock_key(thread_id: str) -> int:
+    digest = hashlib.sha256(b"reconcileos-checkpoint-writer\0" + thread_id.encode()).digest()
+    return int.from_bytes(digest[:8], "big", signed=True)
+
+
 @asynccontextmanager
-async def checkpoint_saver(*, ddl: bool = False) -> AsyncIterator["AsyncPostgresSaver"]:
+async def checkpoint_saver(
+    *, ddl: bool = False, exclusive_thread_id: str | None = None
+) -> AsyncIterator["AsyncPostgresSaver"]:
+    if ddl and exclusive_thread_id is not None:
+        raise ValueError("exclusive writer locking is only available for runtime savers")
+    if exclusive_thread_id == "":
+        raise ValueError("exclusive thread ID must not be empty")
     if ddl:
         mig_settings = get_migration_settings()
         strict_msgpack = mig_settings.langgraph_strict_msgpack
@@ -126,6 +142,16 @@ async def checkpoint_saver(*, ddl: bool = False) -> AsyncIterator["AsyncPostgres
         else:
             await verify_checkpoint_role_privileges(connection)
         await connection.execute("SET search_path TO langgraph_cp, pg_catalog")
+        if exclusive_thread_id is not None:
+            cursor = await connection.execute(
+                "SELECT pg_try_advisory_lock(%s) AS acquired",
+                (_writer_lock_key(exclusive_thread_id),),
+            )
+            row = await cursor.fetchone()
+            if row is None or not row["acquired"]:
+                raise CheckpointWriterBusy("Checkpoint writer is busy; retry later")
+        # The saver and session lock share this connection. Closing it releases the lock,
+        # including on exceptions and connection loss.
         yield AsyncPostgresSaver(
             connection, serde=JsonPlusSerializer(allowed_msgpack_modules=None)
         )

@@ -1,0 +1,587 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://reconcileos.internal/schemas/helm/values.schema.json",
+  "title": "ReconcileOS Helm chart values",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "nameOverride",
+    "fullnameOverride",
+    "imagePullSecrets",
+    "replicaCount",
+    "images",
+    "secrets",
+    "externalDatabase",
+    "bundledPostgres",
+    "appEnv",
+    "demoMode",
+    "langgraph",
+    "llm",
+    "azure",
+    "langsmith",
+    "webhooks",
+    "security",
+    "erp",
+    "resources",
+    "networkPolicy",
+    "serviceAccount",
+    "jwt"
+  ],
+  "definitions": {
+    "pullPolicy": {
+      "type": "string",
+      "enum": ["Always", "IfNotPresent", "Never"]
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "tag", "pullPolicy"],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\s]+$"
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\s]+$"
+        },
+        "pullPolicy": {
+          "$ref": "#/definitions/pullPolicy"
+        }
+      }
+    },
+    "resourceRequirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requests", "limits"],
+      "properties": {
+        "requests": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cpu", "memory"],
+          "properties": {
+            "cpu": { "type": "string", "minLength": 1 },
+            "memory": { "type": "string", "minLength": 1 }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cpu", "memory"],
+          "properties": {
+            "cpu": { "type": "string", "minLength": 1 },
+            "memory": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "serviceAccountConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["create", "name", "annotations"],
+      "properties": {
+        "create": { "type": "boolean" },
+        "name": { "anyOf": [{ "const": "" }, { "$ref": "#/definitions/k8sResourceName" }] },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "labelSelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "matchLabels": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "matchExpressions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "operator"],
+            "properties": {
+              "key": { "type": "string", "minLength": 1 },
+              "operator": {
+                "type": "string",
+                "enum": ["In", "NotIn", "Exists", "DoesNotExist"]
+              },
+              "values": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ipv4Cidr": {
+      "type": "string",
+      "pattern": "^((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])/(3[0-2]|[12][0-9]|[1-9])$",
+      "not": { "pattern": "/0+$" }
+    },
+    "runtimeSecretKey": {
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "enum": [
+          "DATABASE_URL_MIGRATOR",
+          "DATABASE_URL_CHECKPOINT_DDL",
+          "POSTGRES_PASSWORD",
+          "MIGRATOR_DB_PASSWORD",
+          "APP_DB_PASSWORD",
+          "CHECKPOINT_DB_PASSWORD"
+        ]
+      }
+    },
+    "k8sResourceName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 253,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+    },
+    "nonBlankString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "[^\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
+    }
+  },
+  "properties": {
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "replicaCount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["api", "erp", "frontend"],
+      "properties": {
+        "api": { "type": "integer", "minimum": 1 },
+        "erp": { "type": "integer", "const": 1, "minimum": 1, "maximum": 1 },
+        "frontend": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "images": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["api", "erp", "frontend"],
+      "properties": {
+        "api": { "$ref": "#/definitions/image" },
+        "erp": { "$ref": "#/definitions/image" },
+        "frontend": { "$ref": "#/definitions/image" }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runtimeExistingSecret",
+        "migratorExistingSecret",
+        "runtimeDatabaseUrlKey",
+        "checkpointDatabaseUrlKey",
+        "migratorDatabaseUrlKey",
+        "checkpointDdlDatabaseUrlKey",
+        "jwtSecretKey",
+        "legacyErpApiKey",
+        "postgresPasswordKey",
+        "migratorPasswordKey",
+        "appPasswordKey",
+        "checkpointPasswordKey",
+        "azureOpenAiApiKey",
+        "langsmithApiKey"
+      ],
+      "properties": {
+        "runtimeExistingSecret": { "$ref": "#/definitions/k8sResourceName" },
+        "migratorExistingSecret": { "$ref": "#/definitions/k8sResourceName" },
+        "runtimeDatabaseUrlKey": { "$ref": "#/definitions/runtimeSecretKey" },
+        "checkpointDatabaseUrlKey": { "$ref": "#/definitions/runtimeSecretKey" },
+        "migratorDatabaseUrlKey": { "type": "string", "minLength": 1 },
+        "checkpointDdlDatabaseUrlKey": { "type": "string", "minLength": 1 },
+        "jwtSecretKey": { "$ref": "#/definitions/runtimeSecretKey" },
+        "legacyErpApiKey": { "$ref": "#/definitions/runtimeSecretKey" },
+        "postgresPasswordKey": { "type": "string", "minLength": 1 },
+        "migratorPasswordKey": { "type": "string", "minLength": 1 },
+        "appPasswordKey": { "type": "string", "minLength": 1 },
+        "checkpointPasswordKey": { "type": "string", "minLength": 1 },
+        "azureOpenAiApiKey": { "$ref": "#/definitions/runtimeSecretKey" },
+        "langsmithApiKey": { "$ref": "#/definitions/runtimeSecretKey" }
+      }
+    },
+    "externalDatabase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "port"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+      }
+    },
+    "bundledPostgres": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "database", "image", "storageSize", "storageClassName"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "database": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\s]+:[^\\s]+$"
+        },
+        "storageSize": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(Ki|Mi|Gi|Ti|Pi|Ei)?$"
+        },
+        "storageClassName": { "type": "string" }
+      }
+    },
+    "appEnv": {
+      "type": "string",
+      "enum": ["local", "staging", "prod"]
+    },
+    "demoMode": { "type": "boolean" },
+    "langgraph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["strictMsgpack"],
+      "properties": {
+        "strictMsgpack": { "type": "boolean", "const": true }
+      }
+    },
+    "llm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider"],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["mock", "azure"]
+        }
+      }
+    },
+    "azure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "endpoint",
+        "apiVersion",
+        "deployment",
+        "embeddingDeployment",
+        "workloadIdentity"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["classic", "foundry_v1"]
+        },
+        "endpoint": { "type": "string" },
+        "apiVersion": { "type": "string" },
+        "deployment": { "type": "string", "minLength": 1 },
+        "embeddingDeployment": { "type": "string", "minLength": 1 },
+        "workloadIdentity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "clientId"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "clientId": { "type": "string" }
+          }
+        }
+      }
+    },
+    "langsmith": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tracing", "project"],
+      "properties": {
+        "tracing": { "type": "boolean" },
+        "project": { "type": "string", "minLength": 1 }
+      }
+    },
+    "webhooks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "tenantSecretsKey", "supplierAttestingTenantIdsKey"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "tenantSecretsKey": { "$ref": "#/definitions/runtimeSecretKey" },
+        "supplierAttestingTenantIdsKey": { "$ref": "#/definitions/runtimeSecretKey" }
+      }
+    },
+    "security": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runAsUser", "runAsGroup", "fsGroup"],
+      "properties": {
+        "runAsUser": { "type": "integer", "minimum": 1 },
+        "runAsGroup": { "type": "integer", "minimum": 1 },
+        "fsGroup": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "erp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["persistence"],
+      "properties": {
+        "persistence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "size", "storageClassName", "accessModes"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "size": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*(Ki|Mi|Gi|Ti|Pi|Ei)?$"
+            },
+            "storageClassName": { "type": "string" },
+            "accessModes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "string",
+                "enum": ["ReadWriteOnce"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["api", "erp", "frontend", "migration", "postgres"],
+      "properties": {
+        "api": { "$ref": "#/definitions/resourceRequirements" },
+        "erp": { "$ref": "#/definitions/resourceRequirements" },
+        "frontend": { "$ref": "#/definitions/resourceRequirements" },
+        "migration": { "$ref": "#/definitions/resourceRequirements" },
+        "postgres": { "$ref": "#/definitions/resourceRequirements" }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "ingressNamespaceSelector",
+        "dnsNamespaceSelector",
+        "dnsPodSelector",
+        "externalDatabaseCidrs",
+        "azureEgressCidrs"
+      ],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "ingressNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
+        "dnsNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
+        "dnsPodSelector": { "$ref": "#/definitions/labelSelector" },
+        "externalDatabaseCidrs": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ipv4Cidr" }
+        },
+        "azureEgressCidrs": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ipv4Cidr" }
+        }
+      }
+    },
+    "serviceAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["api", "migrator"],
+      "properties": {
+        "api": { "$ref": "#/definitions/serviceAccountConfig" },
+        "migrator": { "$ref": "#/definitions/serviceAccountConfig" }
+      }
+    },
+    "jwt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["issuer", "audience", "expireMinutes"],
+      "properties": {
+        "issuer": { "type": "string", "minLength": 1 },
+        "audience": { "type": "string", "minLength": 1 },
+        "expireMinutes": { "type": "integer", "minimum": 1 }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "appEnv": { "const": "prod" } },
+        "required": ["appEnv"]
+      },
+      "then": {
+        "properties": {
+          "demoMode": { "const": false },
+          "erp": {
+            "properties": {
+              "persistence": {
+                "properties": { "enabled": { "const": true } },
+                "required": ["enabled"]
+              }
+            },
+            "required": ["persistence"]
+          }
+        },
+        "required": ["demoMode", "erp"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "bundledPostgres": {
+            "properties": { "enabled": { "const": false } },
+            "required": ["enabled"]
+          }
+        },
+        "required": ["bundledPostgres"]
+      },
+      "then": {
+        "properties": {
+          "externalDatabase": {
+            "properties": { "enabled": { "const": true } },
+            "required": ["enabled"]
+          }
+        },
+        "required": ["externalDatabase"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "bundledPostgres": {
+            "properties": { "enabled": { "const": true } },
+            "required": ["enabled"]
+          }
+        },
+        "required": ["bundledPostgres"]
+      },
+      "then": {
+        "properties": {
+          "externalDatabase": {
+            "properties": { "enabled": { "const": false } },
+            "required": ["enabled"]
+          }
+        },
+        "required": ["externalDatabase"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "llm": {
+            "properties": { "provider": { "const": "azure" } },
+            "required": ["provider"]
+          }
+        },
+        "required": ["llm"]
+      },
+      "then": {
+        "properties": {
+          "azure": {
+            "properties": {
+              "endpoint": { "$ref": "#/definitions/nonBlankString" },
+              "apiVersion": { "$ref": "#/definitions/nonBlankString" }
+            },
+            "required": ["endpoint", "apiVersion"]
+          }
+        },
+        "required": ["azure"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "azure": {
+            "properties": {
+              "workloadIdentity": {
+                "properties": { "enabled": { "const": true } },
+                "required": ["enabled"]
+              }
+            },
+            "required": ["workloadIdentity"]
+          }
+        },
+        "required": ["azure"]
+      },
+      "then": {
+        "properties": {
+          "azure": {
+            "properties": {
+              "workloadIdentity": {
+                "properties": { "clientId": { "minLength": 1 } },
+                "required": ["clientId"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "langsmith": {
+            "properties": { "tracing": { "const": true } },
+            "required": ["tracing"]
+          }
+        },
+        "required": ["langsmith"]
+      },
+      "then": {
+        "properties": {
+          "secrets": {
+            "properties": { "langsmithApiKey": { "minLength": 1 } },
+            "required": ["langsmithApiKey"]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "networkPolicy": {
+            "properties": { "enabled": { "const": true } },
+            "required": ["enabled"]
+          },
+          "externalDatabase": {
+            "properties": { "enabled": { "const": true } },
+            "required": ["enabled"]
+          }
+        },
+        "required": ["networkPolicy", "externalDatabase"]
+      },
+      "then": {
+        "properties": {
+          "networkPolicy": {
+            "properties": {
+              "externalDatabaseCidrs": { "minItems": 1 }
+            },
+            "required": ["externalDatabaseCidrs"]
+          }
+        }
+      }
+    }
+  ]
+}

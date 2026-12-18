@@ -57,6 +57,8 @@ def evaluate_idempotency_record(
     existing_outcome: IdempotencyOutcome | str | None,
     existing_request_hash: str | None,
     incoming_request_hash: str,
+    *,
+    is_stale_in_flight: bool = False,
 ) -> IdempotencyAction:
     if not incoming_request_hash:
         raise ValueError("incoming request hash is required")
@@ -72,6 +74,8 @@ def evaluate_idempotency_record(
     if outcome in (IdempotencyOutcome.ACCEPTED, IdempotencyOutcome.REPLAY_IGNORED):
         return "REPLAY_RETURN_EXISTING"
     if outcome == IdempotencyOutcome.IN_FLIGHT:
+        if is_stale_in_flight:
+            return "RETRY_AFTER_FAILURE"
         return "CONFLICT_IN_FLIGHT"
     if outcome == IdempotencyOutcome.UNKNOWN:
         return "RECONCILE_UNKNOWN"

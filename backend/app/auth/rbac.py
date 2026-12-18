@@ -9,6 +9,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.auth.jwt import decode_token
+from app.config import get_settings
 
 
 class Role(str, Enum):
@@ -33,6 +34,7 @@ def get_capabilities(
     injection_status: str | None = None,
     actor_sub: str | None = None,
     approvals_received: list[dict[str, Any]] | None = None,
+    demo_mode: bool | None = None,
 ) -> dict[str, Any]:
     role = Role(role)
     financial = role == Role.FINANCE_APPROVER
@@ -67,8 +69,8 @@ def get_capabilities(
         "request_credit_memo": financial,
         "edit_tenant_policy": role == Role.TENANT_ADMIN,
         "reveal_redacted_span": True,
-        "run_simulator": role != Role.AUDITOR,
-        "run_evals": role != Role.AUDITOR,
+        "run_simulator": role != Role.AUDITOR and demo_mode is not False,
+        "run_evals": role != Role.AUDITOR and demo_mode is not False,
         "read_scorecard": True,
     }
     locks: dict[str, str] = {}
@@ -81,7 +83,11 @@ def get_capabilities(
         locks["edit_tenant_policy"] = "Requires role: tenant_admin"
     for key in ("run_simulator", "run_evals"):
         if not caps[key]:
-            locks[key] = "Read-only auditor cannot mutate"
+            locks[key] = (
+                "Demo mode is disabled"
+                if demo_mode is False
+                else "Read-only auditor cannot mutate"
+            )
     caps["lock_reasons"] = locks
     return caps
 
@@ -118,7 +124,9 @@ def require_capability(capability: str) -> Callable[..., Principal]:
     def dependency(
         principal: Annotated[Principal, Depends(get_current_principal)],
     ) -> Principal:
-        capabilities = get_capabilities(principal.role)
+        capabilities = get_capabilities(
+            principal.role, demo_mode=get_settings().demo_mode
+        )
         if capabilities.get(capability) is not True:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN, detail="Capability denied"

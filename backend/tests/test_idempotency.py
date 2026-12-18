@@ -28,5 +28,7 @@ def test_idempotency_transitions():
             evaluate_idempotency_record(outcome, "h", "other")
             == "CONFLICT_PAYLOAD_MISMATCH"
         )
+    assert evaluate_idempotency_record("IN_FLIGHT", "h", "h", is_stale_in_flight=True) == "RETRY_AFTER_FAILURE"
+    assert evaluate_idempotency_record("IN_FLIGHT", "h", "other", is_stale_in_flight=True) == "CONFLICT_PAYLOAD_MISMATCH"
     with TestCase().assertRaises(ValueError):
         evaluate_idempotency_record("BAD", "h", "h")
