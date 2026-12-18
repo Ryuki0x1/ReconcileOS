@@ -101,6 +101,29 @@ docker compose config --quiet
 | [`docs/adr/002-deterministic-policy-vs-llm.md`](docs/adr/002-deterministic-policy-vs-llm.md) | ADR-002: LLM Proposes, Deterministic `Decimal` Policy Decides |
 | [`docs/adr/003-langgraph-hitl-idempotency.md`](docs/adr/003-langgraph-hitl-idempotency.md) | ADR-003: Stateful LangGraph HITL with Durable Idempotency and ERP Intent Boundaries |
 
+## Known Gaps, Planned Security Hunt & Roadmap
+
+### Known Gaps Before Live Enterprise Production
+
+- **Identity & SSO:** Replace HS256 demo tokens with customer OIDC / Entra ID SSO and IdP group-to-role mapping.
+- **External ERP Connectors:** Replace the simulated `legacy_erp` service with live SAP / NetSuite / Oracle OAuth and webhook connectors.
+- **Cloud & Observability Verification:** Complete live Azure OpenAI / AI Foundry + Entra ID Workload Identity verification, live Kubernetes Helm cluster deployment, Key Vault CSI secret rotation, and Prometheus / OpenTelemetry metrics with SLO alerts.
+- **Distributed Edge Cases:** See [`docs/adr/003-langgraph-hitl-idempotency.md`](docs/adr/003-langgraph-hitl-idempotency.md) for documented open items including mixed-version writer drain during upgrades, historical unlinked HITL escalation, preauthorized historical dispatch reconciliation, and earlier crash-window / 120s lease-rollover recovery.
+
+### Planned Adversarial Security Hunt (Hunt-First, Public GitHub Issues)
+
+The next milestone is a dedicated white-box and black-box cybersecurity run-through using [Strix](https://github.com/usestrix/strix) against the local stack and source repository, covering multi-tenant RLS/IDOR, JWT/RBAC and demo-mode boundaries, signed webhook attestation, concurrency and idempotency abuse, indirect prompt-injection / retrieval isolation, and SPA/nginx/Helm configuration.
+
+- **Hunt-first discipline:** This run is scoped strictly to discovering gaps, validating proof-of-concept exploits, and opening transparent GitHub Issues for every confirmed finding — **not patching during the hunt** — followed by tracked remediation PRs linked to each issue.
+
+### Next Proof-of-Work Milestones
+
+1. Adversarial security hunt and public GitHub Issue triage (Strix + manual PoC verification).
+2. Real-life messy invoice, PO, receipt, and vendor contract datasets ingested via signed webhooks, paired with live Azure OpenAI / LangSmith latency, cost, and `0%` false-approval benchmarks.
+3. Tracked remediation PRs closing filed security issues with regression tests.
+4. Local Kubernetes (`kind`) Helm deployment, upgrade/rollback drill, and pod-restart chaos soak test.
+5. UI polish (including `/evals` digest column layout) and visual walkthrough assets.
+
 ---
 
 *Note: UI screenshots and visual walkthrough assets will be added in a follow-up visual polish pass.*
