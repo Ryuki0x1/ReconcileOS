@@ -1,0 +1,84 @@
+# LOCAL DEVELOPMENT ONLY — never use default credentials in staging or prod
+services:
+  postgres:
+    build: ./postgres
+    environment:
+      POSTGRES_DB: reconcileos
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_local_dev_pw}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:-migrator_local_dev_pw}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app_local_dev_pw}
+      CHECKPOINT_DB_PASSWORD: ${CHECKPOINT_DB_PASSWORD:-checkpoint_local_dev_pw}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d reconcileos"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  migrate:
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: sh -c "alembic upgrade head && python -m app.db.bootstrap_checkpoints"
+    environment:
+      APP_ENV: local
+      DATABASE_URL_MIGRATOR: ${DATABASE_URL_MIGRATOR:-postgresql+psycopg://reconcileos_migrator:${MIGRATOR_DB_PASSWORD:-migrator_local_dev_pw}@postgres:5432/reconcileos}
+      DATABASE_URL_CHECKPOINT_DDL: ${DATABASE_URL_CHECKPOINT_DDL:-postgresql://reconcileos_migrator:${MIGRATOR_DB_PASSWORD:-migrator_local_dev_pw}@postgres:5432/reconcileos?options=-csearch_path%3Dlanggraph_cp}
+  legacy-erp:
+    build: ./legacy_erp
+    ports:
+      - "127.0.0.1:8001:8001"
+    environment:
+      APP_ENV: local
+      LEGACY_ERP_API_KEY: ${LEGACY_ERP_API_KEY:-reconcileos_erp_dev_key}
+      LEGACY_ERP_STATE_DB: /tmp/legacy_erp_state.db
+    volumes:
+      - legacy_erp_data:/tmp
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/healthz', timeout=2).read()"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  backend:
+    build: ./backend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      legacy-erp:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DATABASE_URL_APP: ${DATABASE_URL_APP:-postgresql+psycopg://reconcileos_app:${APP_DB_PASSWORD:-app_local_dev_pw}@postgres:5432/reconcileos}
+      DATABASE_URL_CHECKPOINT: ${DATABASE_URL_CHECKPOINT:-postgresql://reconcileos_checkpoint:${CHECKPOINT_DB_PASSWORD:-checkpoint_local_dev_pw}@postgres:5432/reconcileos?options=-csearch_path%3Dlanggraph_cp}
+      APP_ENV: local
+      DEMO_MODE: ${DEMO_MODE:-true}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local_development_only_change_this_secret_key}
+      JWT_ISSUER: ${JWT_ISSUER:-reconcileos}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-reconcileos-api}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-120}
+      LEGACY_ERP_BASE_URL: http://legacy-erp:8001
+      LEGACY_ERP_API_KEY: ${LEGACY_ERP_API_KEY:-reconcileos_erp_dev_key}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      AZURE_OPENAI_MODE: ${AZURE_OPENAI_MODE:-classic}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-2024-10-21}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-gpt-4o-mini}
+      AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${AZURE_OPENAI_EMBEDDING_DEPLOYMENT:-text-embedding-3-small}
+      AZURE_USE_WORKLOAD_IDENTITY: ${AZURE_USE_WORKLOAD_IDENTITY:-false}
+      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+      LANGSMITH_PROJECT: ${LANGSMITH_PROJECT:-reconcileos-fde}
+      LANGSMITH_TRACING: ${LANGSMITH_TRACING:-false}
+      LANGCHAIN_TRACING_V2: ${LANGCHAIN_TRACING_V2:-false}
+      LANGGRAPH_STRICT_MSGPACK: ${LANGGRAPH_STRICT_MSGPACK:-true}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+volumes:
+  legacy_erp_data:
+  postgres_data:
