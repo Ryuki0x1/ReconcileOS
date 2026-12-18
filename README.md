@@ -1,31 +1,67 @@
-# ReconcileOS
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/media/logo-light.svg" />
+    <img alt="ReconcileOS" src="docs/media/logo-light.svg" width="320" />
+  </picture>
+</p>
 
-**Autonomous Invoice, Purchase Order & Contract Exception Resolution Engine** — a multi-tenant Forward Deployed AI Engineering (FDE) showcase combining deterministic financial guardrails, stateful human-in-the-loop (HITL) orchestration, PostgreSQL 16 Forced Row-Level Security (RLS), and a simulated messy legacy ERP.
+<p align="center">
+  <strong>AI proposes. Deterministic policy decides.</strong><br />
+  Autonomous multi-tenant invoice, purchase order, and contract exception resolution engine.
+</p>
 
-ReconcileOS ingests vendor invoices, purchase orders, goods receipts, contracts, and untrusted dispute emails; detects discrepancies and prompt-injection attempts; pauses ambiguous or high-value exceptions for role-gated human approval; and executes idempotent ERP write-backs with an append-only audit trail.
+<p align="center">
+  <a href="docs/media/reconcileos-promo-22s.mp4">
+    <img alt="ReconcileOS HITL Exception Resolution Workbench showing partial-delivery 3-way match, contract citations, and quarantined prompt injection" src="docs/media/workbench-hero.png" width="100%" />
+  </a>
+</p>
 
-## Architecture
+<p align="center">
+  <a href="https://github.com/Ryuki0x1/ReconcileOS/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Ryuki0x1/ReconcileOS/actions/workflows/ci.yml/badge.svg" /></a>
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-1D5CFF?style=flat-square&logo=python&logoColor=white" />
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.168-0D1117?style=flat-square&logo=fastapi&logoColor=white" />
+  <img alt="PostgreSQL 16 RLS" src="https://img.shields.io/badge/PostgreSQL_16-Forced_RLS-0D1117?style=flat-square&logo=postgresql&logoColor=white" />
+  <img alt="LangGraph HITL" src="https://img.shields.io/badge/LangGraph-HITL_%7C_Strict_Msgpack-0D1117?style=flat-square" />
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-0D1117?style=flat-square&logo=react&logoColor=61DAFB" />
+  <img alt="Golden Evals" src="https://img.shields.io/badge/Golden_Evals-16%2F16_%C2%B7_0%25_False_Approvals-059669?style=flat-square" />
+</p>
 
-```mermaid
-flowchart LR
-    Ingest["Signed Webhook / 6-Scenario Simulator"] --> API["FastAPI + JWT/RBAC API (:8000)"]
-    UI["HITL Ops Workbench SPA (:5173)"] --> API
-    API --> Graph["LangGraph StateGraph (interrupt() HITL)"]
-    Graph --> Guardrails["Decimal 3-Way Match, Policy Engine & Injection Scanner"]
-    Graph --> Retrieval["Hybrid pgvector + tsvector RRF Retrieval"]
-    Graph --> AI["LLM Adapter (Mock / Azure OpenAI & Foundry)"]
-    Graph --> CP["PostgreSQL 16 langgraph_cp (strict msgpack)"]
-    API --> PG["PostgreSQL 16 Forced RLS (4-Role Isolation)"]
-    Graph --> ERP["Simulated Messy Legacy ERP (:8001)"]
-```
+- **Enforce tenant isolation in PostgreSQL:** 4-role Forced RLS (`NOBYPASSRLS`) with startup and `/readyz` privilege drift verification.
+- **AI proposes, deterministic `Decimal` policy decides:** Exact-`Decimal` 3-way match, fail-closed prompt-injection quarantine, and `0%` false-approval Golden Eval gating.
+- **Pause, approve, and post without double-writes:** Stateful LangGraph `interrupt()` HITL (`strict msgpack`), durable idempotency, and read-only ERP receipt reconciliation.
 
-## Core Engineering & Security Guarantees
+---
 
-- **4-Role PostgreSQL 16 Forced RLS:** Strictly separates `reconcileos_owner` (non-login `BYPASSRLS` owner), `reconcileos_migrator` (Alembic & checkpoint bootstrap only), `reconcileos_app` (`NOSUPERUSER NOBYPASSRLS`, transaction-local `app.current_tenant_id`, zero `langgraph_cp` access), and `reconcileos_checkpoint` (`AsyncPostgresSaver` DML only in `langgraph_cp`). Startup verifies role privileges and rejects excess grants; `/readyz` additionally validates required grants, Alembic head (`0007_protocol_installation`), forced RLS, triggers, installation epoch, and checkpoint storage.
-- **LLM Proposes, Deterministic `Decimal` Policy Decides:** Zero binary floats in financial math, monetary API schemas, idempotency hashes, or checkpoints. All 3-way match calculations, threshold checks, and dual-approval invariants run deterministically. Dispute emails and invoice metadata pass a fail-closed prompt-injection scanner before retrieval or LLM calls, and signed-webhook supplier provenance follows tenant-scoped attestation rules (see [`docs/webhook-supplier-attestation.md`](docs/webhook-supplier-attestation.md)).
-- **Stateful HITL & Durable Idempotency:** LangGraph `StateGraph` runs with `LANGGRAPH_STRICT_MSGPACK=true` and `JsonPlusSerializer(allowed_msgpack_modules=None)`. Every intake, decision (`decision:{case_id}`), and ERP write-back enforces durable idempotency, fenced ownership, crash/timeout recovery (`ERP_OUTCOME_UNKNOWN`), and guarded fresh-key precision corrections.
-- **Zero-Cost Local Default & Enterprise AI Ready:** Defaults to `LLM_PROVIDER=mock` with zero external calls or credentials required. Supports Azure OpenAI / AI Foundry (`classic` and `foundry_v1`, explicit `AZURE_OPENAI_API_VERSION`, Entra ID Workload Identity) and opt-in redacted LangSmith tracing.
-- **Verified Safety & CI Gates:** 16-case Golden Eval Gate (`0%` false-approval tolerance), `272` PostgreSQL 16 backend tests (including live RLS penetration tests), `9` Legacy ERP tests, and a 5-job SHA-pinned GitHub Actions pipeline ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): `backend-lint-typecheck`, `backend-pg16-rls-evals`, `frontend-typecheck-build`, `compose-and-helm-validate`, and `security-and-container-hygiene`.
+## 22-Second Product Walkthrough
+
+<p align="center">
+  <a href="docs/media/reconcileos-promo-22s.mp4">
+    <img alt="ReconcileOS 22-second animated product walkthrough preview" src="docs/media/reconcileos-promo-preview.gif" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  <em>Click the preview to open the full 1080p 60fps walkthrough with audio (<a href="docs/media/reconcileos-promo-22s.mp4"><code>reconcileos-promo-22s.mp4</code></a>).</em>
+</p>
+
+## Product Highlights
+
+| | |
+| :---: | :---: |
+| <img alt="Exact Decimal 3-way match and clause provenance" src="docs/media/feature-3way-match.png" /><br />**Exact Decimal 3-Way Match & Clause Provenance** | <img alt="Fail-closed prompt-injection quarantine shield" src="docs/media/feature-injection-shield.png" /><br />**Fail-Closed Prompt-Injection Quarantine** |
+| <img alt="Zero false approvals and multi-tenant guarantees" src="docs/media/feature-guarantees.png" /><br />**Zero False Approvals & Multi-Tenant Guarantees** | <img alt="Live 16-case Golden Eval Gate scorecard" src="docs/media/evals-scorecard.png" /><br />**Live 16-Case Golden Eval Gate (`16/16 PASS`)** |
+
+<details>
+<summary><strong>More live Workbench views (Tenant Policy Guardrails)</strong></summary>
+
+<p align="center">
+  <img alt="ReconcileOS Tenant Policy Guardrails view showing role-gated policy thresholds and locked server invariants" src="docs/media/policy-guardrails.png" width="100%" />
+</p>
+
+</details>
+
+---
 
 ## Local Quickstart (Docker Compose)
 
@@ -90,6 +126,29 @@ Use `docker compose down` to stop the stack. `docker compose down -v` also delet
 
 See the [Self-Hosting Guide](docs/SELF_HOSTING.md) for setup and the [Deployment Runbook](docs/DEPLOYMENT_RUNBOOK.md) for upgrades, rollback, and incident response.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    Ingest["Signed Webhook / 6-Scenario Simulator"] --> API["FastAPI + JWT/RBAC API (:8000)"]
+    UI["HITL Ops Workbench SPA (:5173)"] --> API
+    API --> Graph["LangGraph StateGraph (interrupt() HITL)"]
+    Graph --> Guardrails["Decimal 3-Way Match, Policy Engine & Injection Scanner"]
+    Graph --> Retrieval["Hybrid pgvector + tsvector RRF Retrieval"]
+    Graph --> AI["LLM Adapter (Mock / Azure OpenAI & Foundry)"]
+    Graph --> CP["PostgreSQL 16 langgraph_cp (strict msgpack)"]
+    API --> PG["PostgreSQL 16 Forced RLS (4-Role Isolation)"]
+    Graph --> ERP["Simulated Messy Legacy ERP (:8001)"]
+```
+
+## Core Engineering & Security Guarantees
+
+- **4-Role PostgreSQL 16 Forced RLS:** Strictly separates `reconcileos_owner` (non-login `BYPASSRLS` owner), `reconcileos_migrator` (Alembic & checkpoint bootstrap only), `reconcileos_app` (`NOSUPERUSER NOBYPASSRLS`, transaction-local `app.current_tenant_id`, zero `langgraph_cp` access), and `reconcileos_checkpoint` (`AsyncPostgresSaver` DML only in `langgraph_cp`). Startup verifies role privileges and rejects excess grants; `/readyz` additionally validates required grants, Alembic head (`0007_protocol_installation`), forced RLS, triggers, installation epoch, and checkpoint storage.
+- **LLM Proposes, Deterministic `Decimal` Policy Decides:** Zero binary floats in financial math, monetary API schemas, idempotency hashes, or checkpoints. All 3-way match calculations, threshold checks, and dual-approval invariants run deterministically. Dispute emails and invoice metadata pass a fail-closed prompt-injection scanner before retrieval or LLM calls, and signed-webhook supplier provenance follows tenant-scoped attestation rules (see [`docs/webhook-supplier-attestation.md`](docs/webhook-supplier-attestation.md)).
+- **Stateful HITL & Durable Idempotency:** LangGraph `StateGraph` runs with `LANGGRAPH_STRICT_MSGPACK=true` and `JsonPlusSerializer(allowed_msgpack_modules=None)`. Every intake, decision (`decision:{case_id}`), and ERP write-back enforces durable idempotency, fenced ownership, crash/timeout recovery (`ERP_OUTCOME_UNKNOWN`), and guarded fresh-key precision corrections.
+- **Zero-Cost Local Default & Enterprise AI Ready:** Defaults to `LLM_PROVIDER=mock` with zero external calls or credentials required. Supports Azure OpenAI / AI Foundry (`classic` and `foundry_v1`, explicit `AZURE_OPENAI_API_VERSION`, Entra ID Workload Identity) and opt-in redacted LangSmith tracing.
+- **Verified Safety & CI Gates:** 16-case Golden Eval Gate (`0%` false-approval tolerance), `272` PostgreSQL 16 backend tests (including live RLS penetration tests), `9` Legacy ERP tests, and a 5-job SHA-pinned GitHub Actions pipeline ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): `backend-lint-typecheck`, `backend-pg16-rls-evals`, `frontend-typecheck-build`, `compose-and-helm-validate`, and `security-and-container-hygiene`.
+
 ## Verification & Test Commands
 
 ```powershell
@@ -126,6 +185,7 @@ docker compose config --quiet
 | [`postgres/`](postgres/) | PostgreSQL 16 + `pgvector` Dockerfile and 4-role initialization script |
 | [`deploy/helm/reconcileos/`](deploy/helm/reconcileos/) | Kubernetes Helm v2 chart (`reconcileos` `0.1.0`) with split Secrets/SAs, NetworkPolicies, migrator hooks, and Azure Workload Identity support |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | 5-job SHA-pinned GitHub Actions CI pipeline |
+| [`docs/media/`](docs/media/) | SVG brand wordmarks, 22s promo MP4, animated GIF preview, motion stills, and live Workbench screenshots |
 | [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md) | Compose, Azure OpenAI / AI Foundry, Helm, and the first-run Workbench walkthrough |
 | [`docs/DEPLOYMENT_RUNBOOK.md`](docs/DEPLOYMENT_RUNBOOK.md) | FDE deployment, Azure override, Helm cutover/rollback, and incident runbook |
 | [`docs/webhook-supplier-attestation.md`](docs/webhook-supplier-attestation.md) | Signed webhook supplier-attestation trust boundary |
@@ -154,8 +214,4 @@ The next milestone is a dedicated white-box and black-box cybersecurity run-thro
 2. Real-life messy invoice, PO, receipt, and vendor contract datasets ingested via signed webhooks, paired with live Azure OpenAI / LangSmith latency, cost, and `0%` false-approval benchmarks.
 3. Tracked remediation PRs closing filed security issues with regression tests.
 4. Local Kubernetes (`kind`) Helm deployment, upgrade/rollback drill, and pod-restart chaos soak test.
-5. UI polish (including `/evals` digest column layout) and visual walkthrough assets.
-
----
-
-*Note: UI screenshots and visual walkthrough assets will be added in a follow-up visual polish pass.*
+5. UI polish (including `/evals` digest column layout) and expanded demo walkthrough recordings.
