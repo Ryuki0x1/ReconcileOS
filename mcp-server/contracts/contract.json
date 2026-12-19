@@ -1,8 +1,8 @@
 {
   "contract_version": "1.0.0",
   "phase": "4-wave-1b",
-  "base_commit": "080613c62b53622dc48ffad1109b9a58d1932ec2",
-  "base_note": "V1 published main 19f8998; planning commit e277c0b pins docs/PHASE_4.md and DESIGN.md; source pins baseline integrated backend 080613c.",
+  "base_commit": "a55afecfd8c0922ea9543b5f583e0475aa1a0319",
+  "base_note": "V1 published main 19f8998; planning commit e277c0b pins docs/PHASE_4.md and DESIGN.md; source pins baseline backend a55afec.",
   "source_pin_rule": "SHA-256 is computed over source bytes with CRLF (0x0D 0x0A) replaced by LF (0x0A) only, using git blobs at base_commit for pins and identically normalized working-tree bytes at validation. No other whitespace changes; pins are never auto-updated.",
   "validation_command": "python mcp-server/contracts/validate_contract.py",
   "sources": [
@@ -33,7 +33,7 @@
     },
     {
       "path": "backend/app/services/case_service.py",
-      "sha256": "57ba290089df119107d3e59e2ca35dfd6753bcd599d3bbdc852b970f3a76b2a5",
+      "sha256": "b8b38c1bb2104a86ce109966fd0edac7129a501ac55bc572721cfe11778c9251",
       "symbols": ["_summarize_case", "_project_ledger_lines", "list_cases", "get_case_detail", "get_case_audit"]
     },
     {

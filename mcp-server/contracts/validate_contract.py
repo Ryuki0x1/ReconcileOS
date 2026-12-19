@@ -405,10 +405,10 @@ def _upstream_status_error(contract: dict[str, Any], status: Any) -> str | None:
     return None
 
 
-def checked_response_bytes(
-    spec: dict[str, Any], body: Any, context: str
-) -> int:
-    response_bytes = spec.get("response_bytes", compact_bytes(body))
+def declared_response_bytes(spec: dict[str, Any], context: str) -> int | None:
+    if "response_bytes" not in spec:
+        return None
+    response_bytes = spec["response_bytes"]
     if (
         not isinstance(response_bytes, int)
         or isinstance(response_bytes, bool)
@@ -416,6 +416,15 @@ def checked_response_bytes(
     ):
         fail(f"{context} has invalid response_bytes")
     return response_bytes
+
+
+def checked_response_bytes(
+    spec: dict[str, Any], body: Any, context: str
+) -> int:
+    declared = declared_response_bytes(spec, context)
+    if declared is not None:
+        return declared
+    return compact_bytes(body)
 
 
 def authorize_audit_case(
@@ -442,6 +451,10 @@ def authorize_audit_case(
     status_error = _upstream_status_error(contract, status)
     if status_error is not None:
         return make_error(contract, status_error)
+    max_response_bytes = contract["limits"]["upstream_response_bytes_max"]
+    declared_bytes = declared_response_bytes(case_detail_spec, context)
+    if declared_bytes is not None and declared_bytes > max_response_bytes:
+        return make_error(contract, "OUTPUT_LIMIT_EXCEEDED")
     body_ref = case_detail_spec.get("body_fixture")
     if not isinstance(body_ref, str):
         return make_error(contract, "INVALID_UPSTREAM_RESPONSE")
@@ -451,8 +464,10 @@ def authorize_audit_case(
         return make_error(contract, "INVALID_UPSTREAM_RESPONSE")
     if not isinstance(detail, dict):
         return make_error(contract, "INVALID_UPSTREAM_RESPONSE")
+    if compact_bytes(detail) > max_response_bytes:
+        return make_error(contract, "OUTPUT_LIMIT_EXCEEDED")
     response_bytes = checked_response_bytes(case_detail_spec, detail, context)
-    if response_bytes > contract["limits"]["upstream_response_bytes_max"]:
+    if response_bytes > max_response_bytes:
         return make_error(contract, "OUTPUT_LIMIT_EXCEEDED")
     if detail.get("tenant_id") != identity["tenant"]["id"]:
         return make_error(contract, "ACCESS_DENIED")
@@ -719,7 +734,9 @@ def main() -> int:
                 if isinstance(case_detail, dict) and isinstance(
                     case_detail.get("body_fixture"), str
                 ):
-                    ref(case_detail["body_fixture"])
+                    referenced.add(
+                        fixture_path(case_detail["body_fixture"]).resolve()
+                    )
         expected = scenario.get("expected")
         check(isinstance(expected, dict), f"scenario {scenario_id} missing expected")
         if isinstance(expected.get("output_fixture"), str):
