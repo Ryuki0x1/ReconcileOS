@@ -91,13 +91,40 @@ Additional transport and safety controls:
 - All **58 pinned fixture scenarios** from `contracts/fixtures/scenarios.json` executed by the real runtime against synthetic `httpx2.MockTransport` HTTP responses: allowed list/summary/audit across Acme, Northstar and registered non-demo Globex tenants; both tenant denials (identity/tenant mismatch `ACCESS_DENIED` and cross-tenant RLS miss `CASE_NOT_FOUND`); analyst/finance/tenant-admin denials; absent/expired/mismatched identity; omitted free-text and citation-section sentinel non-leakage; raw audit redaction; timeout/transport/5xx mappings; missing fields and oversize bodies; 262144-byte audit preflight boundary allowed and 262145-byte preflight rejected `OUTPUT_LIMIT_EXCEEDED` before tenant checks or audit GET; audit opt-out and case-specific preflight denials; malformed IDs/extra args/pagination; unknown write tools and generic proxy rejection; pre-call cancellation.
 - **Real SDK in-process tests** using `mcp.Client(server)` for initialize/list/call, exact schema/annotation exposure, allowed/denied tool calls, redaction and error payloads.
 - **Standalone stdio test** launching `python -m reconcileos_mcp` through the SDK stdio client against a synthetic loopback HTTP server with fixtures only (verifies stdout protocol purity).
+- **Opt-in live local regression** (`tests/test_live_pg_fastapi.py`, skipped by default) exercising the real SDK stdio client against the existing FastAPI app on loopback with disposable PostgreSQL 16 forced RLS. See the dedicated section below.
 - Config/contract strictness, strict pattern/integer schema checks, redirect refusal, GET-only/query allowlist enforcement, cookie/cache isolation, token non-logging, deadline/cancellation propagation, oversize identity/output bounds and invalid upstream value fail-closed tests.
 
-All fixtures and tokens in tests are synthetic; no live credentials, databases or external services are used.
+Default tests use only synthetic fixtures and tokens; no live credentials, databases or external services are used. The opt-in live test uses a disposable local PostgreSQL container and synthetic fixtures only as described below.
+
+## Opt-in live local regression (FastAPI + disposable PG16)
+
+`mcp-server/tests/test_live_pg_fastapi.py` is a separate, explicitly opt-in integration regression. It is skipped unless `RECONCILEOS_MCP_LIVE_TEST=1`. When enabled it:
+
+1. Starts an ephemeral container from the existing local `pgvector/pgvector:1.0.0-pg16` image (`--pull=never`, `--tmpfs`, no host mounts, no shared database) on a random loopback port, applies `postgres/init/01-roles-and-extensions.sh`, runs `alembic upgrade head` and `app.db.bootstrap_checkpoints` from this checkout with `PYTHONPATH` pointed at this checkout, and seeds synthetic two-tenant fixtures (including sentinel text in private/free-text fields and 22 synthetic audit events).
+2. Starts the existing `app.main:app` with uvicorn on `127.0.0.1` with `DEMO_MODE=true`, `LLM_PROVIDER=mock`, tracing disabled, and all external-provider/credential environment variables stripped. It mints one dedicated synthetic short-lived (`JWT_EXPIRE_MINUTES=5`) auditor credential for the Acme synthetic tenant via `/api/v1/auth/demo-token`; no other role credentials are minted. All database passwords, JWT secrets and the auditor token are generated in memory at runtime and never printed or persisted.
+3. Exercises the real MCP SDK stdio client (`Client` initialize, tool list, and calls to `python -m reconcileos_mcp`):
+   - `list_cases` returns only the Acme fixture and `get_case_summary` reads that case while omitting synthetic line/citation/email/timeline/LLM sentinels.
+   - Second-tenant isolation: the Acme auditor gets `CASE_NOT_FOUND`/HTTP 404 for the Northstar case and audit, and `list_cases` never returns the second tenant's case.
+   - Audit is disabled when `RECONCILEOS_MCP_AUDIT_ENABLED` is absent (`ACCESS_DENIED`).
+   - With `RECONCILEOS_MCP_AUDIT_ENABLED=true`, `get_audit_summary` is expected to return only first-20 event kinds/times with `truncated=true` and no raw reasons, states, actors, hashes, idempotency or posting sentinels (while the raw FastAPI audit endpoint is checked to contain those sentinels).
+   - The existing FastAPI rejects valid `APPROVE_POST` and `ESCALATE` mutation requests with the same auditor credential as `403 CAPABILITY_DENIED`, and the case detail, audit response and PostgreSQL tenant-A case/audit/idempotency snapshot are byte-for-byte unchanged (zero side effects).
+4. Stops its backend subprocess and removes only its own container in teardown.
+
+Requirements: local Docker with `pgvector/pgvector:1.0.0-pg16` already present, the MCP test environment (`.venv`), and a Python interpreter with backend dependencies (FastAPI, SQLAlchemy, psycopg, Alembic, uvicorn, LangGraph) supplied through `RECONCILEOS_MCP_LIVE_BACKEND_PYTHON`. The test points that interpreter at this checkout's `backend/` and `legacy_erp/` automatically. Example (PowerShell):
+
+```powershell
+$env:PYTHONPATH = "mcp-server/src"
+$env:RECONCILEOS_MCP_LIVE_TEST = "1"
+$env:RECONCILEOS_MCP_LIVE_BACKEND_PYTHON = "C:\path\to\backend-python.exe"
+mcp-server\.venv\Scripts\python.exe -m pytest -c mcp-server/pyproject.toml mcp-server/tests/test_live_pg_fastapi.py -v
+```
+
+On Windows the test wraps the backend subprocesses to select `WindowsSelectorEventLoopPolicy` for async psycopg; no production code, shim files or host mounts are used.
 
 ## Known limitations / deferred integration
 
-- No live local FastAPI + PostgreSQL forced-RLS end-to-end run or backend mutation-denial exercise is included in this package lane; contract README defers network/TLS transport and real local API testing under forced RLS. Backend RBAC remains authoritative and unchanged.
+- Live local FastAPI + PostgreSQL forced-RLS end-to-end run and backend mutation-denial exercise are opt-in only (`test_live_pg_fastapi.py`) and are not part of the default 129-test suite. Until backend audit timestamps use the pinned ISO 8601 form, the live audit opt-in check fails closed with `INVALID_UPSTREAM_RESPONSE` because FastAPI's `/api/v1/cases/{case_id}/audit` returns event `created_at` as `"YYYY-MM-DD HH:MM:SS+00:00"` (space separator from `str(datetime)`), while the pinned MCP audit output schema requires a `T` separator; list/read, second-tenant isolation, audit default-off and auditor mutation-denial zero-side-effect live checks pass. Backend RBAC remains authoritative and unchanged.
+- The live regression was exercised on Windows only in this lane; Linux CI execution is not yet recorded. Network/TLS transport, remote hosting and real local API testing beyond the opt-in test remain deferred; contract README defers network/TLS transport under forced RLS.
 - Remote transport, OAuth audience/consent, credential issuance/rotation, multi-user hosting and production monitoring are out of scope. Deployment is one stdio process per authorized user with a dedicated short-lived tenant-bound auditor credential from a protected launcher.
 - Audit summary returns only the first 20 event kinds/times with `truncated=true` and has no pagination; `list_cases` intentionally caps `page_size` at 20 and omits variance/SLA/sort filters.
 - The base URL is restricted to loopback hosts; the lockfiles were generated on Windows/Python 3.15.2 (Windows-only dependencies are marked) and should be re-verified on Linux CI before use there.
