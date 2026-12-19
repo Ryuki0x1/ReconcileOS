@@ -1,6 +1,5 @@
 import {
   Check,
-  Clock,
   FileText,
   Info,
   Pause,
@@ -24,6 +23,44 @@ interface MatchLedgerProps {
 }
 
 type SignedTone = "positive" | "negative" | "zero" | "invalid";
+
+type ErpPostingState =
+  | { kind: "reference"; reference: string }
+  | { kind: "unknown" }
+  | { kind: "absent" };
+
+function hasConfirmedUnknownErpOutcome(detail: CaseDetailResponse): boolean {
+  const { pause_reason } = detail.case_summary;
+  if (pause_reason === "UNKNOWN_OUTCOME" || pause_reason === "RECONCILE_UNKNOWN") {
+    return true;
+  }
+  let latestUnknownSeq = -1;
+  let latestReconciledSeq = -1;
+  for (const event of detail.timeline_events) {
+    const node = event.node_name.toLowerCase();
+    if (
+      node === "erp_unknown_outcome" ||
+      node === "erp_receipt_payload_mismatch" ||
+      event.verdict === "UNKNOWN_OUTCOME"
+    ) {
+      latestUnknownSeq = Math.max(latestUnknownSeq, event.cursor_seq);
+    } else if (node === "erp_receipt_reconciled" || node === "erp_posted") {
+      latestReconciledSeq = Math.max(latestReconciledSeq, event.cursor_seq);
+    }
+  }
+  return latestUnknownSeq >= 0 && latestUnknownSeq > latestReconciledSeq;
+}
+
+function getErpPostingState(detail: CaseDetailResponse): ErpPostingState {
+  const ref = detail.case_summary.erp_posting_id;
+  if (typeof ref === "string" && ref.trim().length > 0) {
+    return { kind: "reference", reference: ref };
+  }
+  if (hasConfirmedUnknownErpOutcome(detail)) {
+    return { kind: "unknown" };
+  }
+  return { kind: "absent" };
+}
 
 function signedTone(value: string): SignedTone {
   if (!isValidDecimalString(value)) {
@@ -226,6 +263,7 @@ export function MatchLedger({
   );
   const singleShortfall =
     detail.ledger_lines.length === 1 && shortfalls.length === 1 ? shortfalls[0] : null;
+  const erpPosting = getErpPostingState(detail);
 
   return (
     <section className="section-card ml-card" aria-labelledby="case-heading">
@@ -331,20 +369,31 @@ export function MatchLedger({
             )}
           </dd>
           <dd
-            className={`ml-posting-state${summary.erp_posting_id ? " ml-posting-state-posted" : ""}`}
+            className={`ml-posting-state${
+              erpPosting.kind === "reference"
+                ? " ml-posting-state-posted"
+                : erpPosting.kind === "unknown"
+                  ? " ml-delta-shortfall"
+                  : ""
+            }`}
           >
-            {summary.erp_posting_id ? (
+            {erpPosting.kind === "reference" ? (
               <>
                 <Check size={12} aria-hidden="true" />
                 <span>
                   ERP posting ref:{" "}
-                  <span className="mono">{summary.erp_posting_id}</span>
+                  <span className="mono">{erpPosting.reference}</span>
                 </span>
+              </>
+            ) : erpPosting.kind === "unknown" ? (
+              <>
+                <TriangleExclamationPoint size={12} aria-hidden="true" />
+                <span>ERP outcome unknown — reconciliation required</span>
               </>
             ) : (
               <>
-                <Clock size={12} aria-hidden="true" />
-                <span>Not posted to ERP (supported amount only)</span>
+                <Info size={12} aria-hidden="true" />
+                <span>No ERP posting reference</span>
               </>
             )}
           </dd>
@@ -618,9 +667,11 @@ export function MatchLedger({
               <th scope="row" colSpan={9}>
                 Matched payable total ({currency})
                 <span className="ml-tfoot-note">
-                  {summary.erp_posting_id
-                    ? `Server-supported payable · ERP posting ref: ${summary.erp_posting_id}`
-                    : "Server-supported payable · Not posted to ERP"}
+                  {erpPosting.kind === "reference"
+                    ? `Server-supported payable · ERP posting ref: ${erpPosting.reference}`
+                    : erpPosting.kind === "unknown"
+                      ? "Server-supported payable · ERP outcome unknown — reconciliation required"
+                      : "Server-supported payable · No ERP posting reference"}
                 </span>
               </th>
               <td colSpan={4} className="ml-num">
