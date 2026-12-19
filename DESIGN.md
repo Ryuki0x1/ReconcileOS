@@ -1,7 +1,63 @@
-﻿# ReconcileOS design lock
+# ReconcileOS design lock
 
-Status: Active v1 design specification.
+Status: v1 remains the shipped baseline. The Phase 4 proposal below is for comparison before rollout.
 Scope: HITL finance operations workbench.
+
+## Phase 4 · Decide from evidence
+
+An analyst opening a case should immediately see what differs, how much is supported and who can act. An approver should be able to trace the amount to a receipt and a clause, decide once and find the outcome again. Keep the selected invoice in view throughout.
+
+### Reference case and hierarchy
+
+Use the [product film](docs/media/reconcileos-promo-22s.mp4) for sequence and the [three-way match](docs/media/feature-3way-match.png) for emphasis. The live source is the Forge Supply partial-delivery fixture in `backend/app/services/simulator_service.py` and its HTTP assertions in `backend/tests/test_api_e2e.py`. Treat the following numbers as test data only.
+
+| Document | Units | Amount at USD 8.00 | Operator question |
+| --- | ---: | ---: | --- |
+| Purchase order | 100 | 800.00 | What did we order? |
+| Invoice | 100 | 800.00 | What did the supplier bill? |
+| Goods receipt | 75 | 600.00 | What arrived? |
+| Difference | 25 | 200.00 | What needs review? |
+
+1. **Orient.** Keep tenant, role, case ID, supplier, currency and workflow status visible. Start the queue with the exception reason, variance and SLA. Preserve filters, scroll and selection on return.
+2. **Compare.** Put “25 units missing” beside the USD 200.00 variance. Align document amounts by decimal, label the USD 600.00 matched amount separately from any posted amount. A missing receipt reads “Unavailable”, never zero. Show the comparison before generated prose.
+3. **Explain.** Selecting a line highlights its three linked values. A clause link opens the exact evidence with a return action restoring line focus. Clearly identify supplier text, model suggestion, deterministic policy and human decision. Keep the [quarantined email](docs/media/feature-injection-shield.png) in a separate case.
+4. **Decide.** Render only server-authorized actions. Include amount, currency, scope and rationale in confirmation. Keep submission pending until acknowledged. On conflict refresh the case and require a new review. An unknown ERP result stays visibly unresolved with a reference to the audit record, never a green receipt or a new posting prompt.
+5. **Verify.** Keep the [audit trail](docs/media/feature-guarantees.png) reachable from the decision. Policy and eval views reuse the same table, timestamps and status vocabulary. Distinguish an old evaluation from a current run.
+
+### Brand and layout contract
+
+Use the [dark](docs/media/reconcileos-dark.svg) and [light](docs/media/reconcileos-light.svg) three-layer marks from the revised Demo. No yellow stroke. Keep illustrations in onboarding and documentation. Use the film's cream and forest tones for orientation, with quiet neutral space behind numeric data.
+
+| Proposed semantic pair | Foreground / background | Use |
+| --- | --- | --- |
+| shell | `#FFF3E7` / `#101C17` | Tenant header and navigation |
+| primary | `#FFF3E7` / `#00643E` | One principal action in the current region |
+| selected | `#101C17` / `#99F1C1` | Small active marker, also show a rule or text |
+| attention | `#101C17` / `#FFBC41` | Variance count with explicit label |
+
+Keep existing dark ledger surfaces, blocked state and citation focus color for the pilot. Use the current font stack with tabular figures, 14/20 body, 12/16 metadata, 18/24 section headings and 24/32 variance. Use a 4 px rhythm, 40 px rows and 44 px touch controls. Test localized long labels, negatives and four-decimal values. Allow wrapping before truncating identity or money.
+
+| Width | Composition and focus |
+| --- | --- |
+| 1440 px and up | 288 px queue, flexible ledger, 320 px decision rail. Keep header and column labels visible while scrolling. |
+| 1025–1439 px | Queue and ledger. Open actions in the existing modal with the selected case summary. |
+| 320–1024 px | One case surface. Queue and actions open separately. Stack labeled document values at phone widths. Only the comparison region may scroll horizontally. |
+
+### Implementation boundaries
+
+- `frontend/src/index.css` owns semantic variables and density. `Shell` owns navigation. Keep `App.tsx`, session resets, transport and decimal helpers outside the visual pilot.
+- `WorkbenchView` coordinates selected line, evidence tab, return focus and responsive mode. `QueuePanel`, `MatchLedger`, `EvidencePanel`, `Timeline` and `ActionsAside` render existing typed props. Keep a single mounted decision form. Preserve the existing decision identity on retry.
+- Preserve native [table semantics](https://www.w3.org/WAI/ARIA/apg/patterns/table/) and named row buttons. Follow the [modal keyboard pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/). Pause queue shortcuts inside controls and dialogs. Escape returns to the opener. One polite status announcement per refresh. Suppress nonessential motion with reduced motion enabled.
+- Exercise initial load, refresh with stale detail, empty queue, filtered zero results, missing evidence, denied access, expired session, failed fetch, pending decision, conflict, unknown outcome and success. Session changes clear old data immediately. No stale action may submit.
+- Capture 390, 1024, 1280 and 1440 px plus boundary checks at 320, 1025 and 1439 px. Verify keyboard-only completion, 200% zoom, visible focus, 4.5:1 body text and 3:1 essential controls. Check computed styles and real screenshots before accepting. See [delivery plan](docs/PHASE_4.md).
+
+### Regression tasks for the integrated workbench
+
+- Focus queue row four, filter down to two rows, then use J and K. Focus stays on an available row. Refresh once and check for a single announcement.
+- Open a citation with Enter and return to its originating control. If a refresh removes that line, move focus to the ledger heading and explain the change.
+- Distinguish unavailable receipt data from an inapplicable calculation. Use missing-unit labels only when the data supports them. Check that long invoice IDs remain readable and sticky headers do not obscure focus.
+
+## Shipped v1 baseline
 
 ## Visual direction
 Institutional obsidian ledger: quiet slate planes, exact ruled comparisons, restrained rectangular controls. Analysts work extended sessions on desktop displays; dark planes limit glare while high-contrast figures stay readable. Signature interaction: selecting a variance links its Invoice, PO, Receipt cells and cited clause. No purple-pink gradients, neon glow, glass, marketing hero badge pills, decorative charts or three-card SaaS grids. Dark-only v1.
