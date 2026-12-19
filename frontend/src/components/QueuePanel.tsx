@@ -390,13 +390,17 @@ export function QueuePanel({
   const needsReviewFilterActive =
     filters.statuses.length === 1 && filters.statuses[0] === "HITL_PAUSED";
   const needsReviewOnPage = items.filter((item) => item.status === "HITL_PAUSED").length;
-  const needsReviewCountComplete = data !== null && items.length === data.total;
+  const hasLoadedReviewData = data !== null && !error && !validationError;
+  const needsReviewCountComplete =
+    data !== null && items.length === data.total && !error && !validationError;
   const needsReviewCount = needsReviewFilterActive ? items.length : needsReviewOnPage;
-  const reviewBellCount = needsReviewCountComplete
-    ? needsReviewCount
-    : needsReviewOnPage > 0 || needsReviewFilterActive
-      ? 1
-      : 0;
+  const reviewBellCount = !hasLoadedReviewData
+    ? 0
+    : needsReviewCountComplete
+      ? needsReviewCount
+      : needsReviewOnPage > 0
+        ? 1
+        : 0;
   const reviewBellLabel = needsReviewFilterActive
     ? "Show all case statuses"
     : "Filter queue to cases needing review";
@@ -425,7 +429,7 @@ export function QueuePanel({
           </div>
           {!inDrawer ? (
             <NotificationBell
-              className={`qp-review-bell${needsReviewFilterActive ? " qp-review-bell-active" : ""}`}
+              className="qp-review-bell"
               count={reviewBellCount}
               variant={needsReviewCountComplete ? "count" : "dot"}
               size={40}

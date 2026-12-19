@@ -125,7 +125,7 @@ See the [Self-Hosting Guide](docs/SELF_HOSTING.md) for setup and the [Deployment
 
 ![ReconcileOS desktop workbench with a synthetic partial-delivery case](docs/media/phase4-desktop-1440.png)
 
-The light workbench shows the exception queue, invoice comparison, and decision panel together. Amounts use aligned digits with a plain zero. The desktop combines shadcn buttons, the Rare UI review filter, and the Magic UI scroll indicator. See [component credits and license terms](frontend/src/components/ui/THIRD_PARTY_NOTICES.md).
+The light workbench shows the exception queue, invoice comparison, and decision panel together. Amounts use aligned digits with a plain zero. The desktop combines shadcn buttons, the Rare UI review filter, and the Magic UI scroll indicator. See [component credits and license terms](frontend/src/components/ui/THIRD_PARTY_NOTICES.md); the Vite build emits the same notices at `/THIRD_PARTY_NOTICES.md`.
 
 ## Read-only MCP access
 

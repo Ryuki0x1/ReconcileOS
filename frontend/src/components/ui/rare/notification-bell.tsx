@@ -235,9 +235,9 @@ function CountBadge({
             paddingInline: dot ? 0 : size * PAD,
             fontSize: size * FONT,
           }}
-          initial={{ scale: 0, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0, opacity: 0 }}
+          initial={reduced ? { opacity: 0 } : { scale: 0, opacity: 0 }}
+          animate={reduced ? { opacity: 1 } : { scale: 1, opacity: 1 }}
+          exit={reduced ? { opacity: 0 } : { scale: 0, opacity: 0 }}
           transition={reduced ? FADE : ENTER_SPRING}
         >
           {!dot && (
