@@ -191,45 +191,71 @@ export function Shell({
             href="/workbench"
             onClick={(event) => handleNav(event, "/workbench")}
           >
-            ReconcileOS
+            <svg
+              className="brand-mark"
+              width="26"
+              height="26"
+              viewBox="0 0 80 80"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M6 49Q2 52 6 55L36 70Q40 72 44 70L74 55Q78 52 74 49L40 32Z"
+                fill="#00784A"
+              />
+              <path
+                d="M6 37Q2 40 6 43L36 58Q40 60 44 58L74 43Q78 40 74 37L40 20Z"
+                fill="#89DFB1"
+              />
+              <path
+                d="M6 25Q2 28 6 31L36 46Q40 48 44 46L74 31Q78 28 74 25L44 10Q40 8 36 10Z"
+                fill="#FFF3E7"
+                stroke="#D5C6AC"
+              />
+            </svg>
+            <span>
+              Reconcile<span className="brand-wordmark-accent">OS</span>
+            </span>
           </a>
           <span className="demo-badge">Demo environment</span>
         </div>
 
         <div className="shell-controls">
-          <div className="shell-control">
-            <label htmlFor="tenant-select">Tenant</label>
-            <select
-              id="tenant-select"
-              className="field-input"
-              value={selectedTenantSlug}
-              onChange={(event) => onContextChange(event.target.value, selectedRole)}
-            >
-              {directory.tenants.map((tenant) => (
-                <option key={tenant.id} value={tenant.slug}>
-                  {tenant.name} ({tenant.short_code})
-                </option>
-              ))}
-            </select>
+          <div className="shell-control-group" role="group" aria-label="Session context">
+            <div className="shell-control">
+              <label htmlFor="tenant-select">Tenant</label>
+              <select
+                id="tenant-select"
+                className="field-input"
+                value={selectedTenantSlug}
+                onChange={(event) => onContextChange(event.target.value, selectedRole)}
+              >
+                {directory.tenants.map((tenant) => (
+                  <option key={tenant.id} value={tenant.slug}>
+                    {tenant.name} ({tenant.short_code})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="shell-control">
+              <label htmlFor="role-select">Role</label>
+              <select
+                id="role-select"
+                className="field-input"
+                value={selectedRole}
+                onChange={(event) => onContextChange(selectedTenantSlug, event.target.value as Role)}
+              >
+                {directory.roles.map((role) => (
+                  <option key={role} value={role}>
+                    {role}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          <div className="shell-control">
-            <label htmlFor="role-select">Role</label>
-            <select
-              id="role-select"
-              className="field-input"
-              value={selectedRole}
-              onChange={(event) => onContextChange(selectedTenantSlug, event.target.value as Role)}
-            >
-              {directory.roles.map((role) => (
-                <option key={role} value={role}>
-                  {role}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="shell-simulator">
+          <div className="shell-simulator" role="group" aria-label="Demo scenario simulator">
             <div className="shell-control">
               <label htmlFor="scenario-select">Scenario</label>
               <select
@@ -248,7 +274,7 @@ export function Shell({
             </div>
             <button
               type="button"
-              className="btn"
+              className="btn btn-shell-primary"
               onClick={() => void handleRunScenario()}
               disabled={simulatorDisabled}
               aria-label="Run scenario"
@@ -303,13 +329,15 @@ export function Shell({
       {contextLoading || sessionError || session || simError ? (
         <div className="context-strip">
           {contextLoading ? (
-            <span role="status" aria-live="polite">
-              Authorizing tenant {selectedTenant?.name ?? selectedTenantSlug} as{" "}
-              <span className="mono">{selectedRole}</span>...
-            </span>
+            <div className="context-primary">
+              <span>
+                Authorizing tenant {selectedTenant?.name ?? selectedTenantSlug} as{" "}
+                <span className="mono">{selectedRole}</span>...
+              </span>
+            </div>
           ) : null}
           {sessionError && !contextLoading ? (
-            <div className="banner banner-blocked grow" role="alert">
+            <div className="banner banner-blocked stretch" role="alert">
               <TriangleExclamationPoint size={16} aria-hidden="true" />
               <div className="banner-body">
                 <strong>Authorized session unavailable</strong>
@@ -323,48 +351,94 @@ export function Shell({
             </div>
           ) : null}
           {session && !contextLoading ? (
-            <span role="status" aria-live="polite" className="break-anywhere">
-              Tenant: <strong>{session.tenant.name}</strong> (
-              <span className="mono">{session.tenant.short_code}</span>) · Role:{" "}
-              <span className="mono">{session.actor.role}</span> · Actor:{" "}
-              <span className="mono">{session.actor.sub}</span> · Session expires{" "}
-              {formatTimestampWithUtc(session.expires_at)}
-            </span>
-          ) : null}
-          {session && !contextLoading && scorecard ? (
-            <span className="small muted break-anywhere">
-              RLS evidence: suite{" "}
-              <span className="mono">
-                {scorecard.rls_verification.suite_revision ?? "not recorded"}
-              </span>{" "}
-              · tested tenants{" "}
-              {scorecard.rls_verification.tested_tenants.length > 0
-                ? scorecard.rls_verification.tested_tenants.join(", ")
-                : "none"}{" "}
-              · last run{" "}
-              {scorecard.rls_verification.last_run_at
-                ? formatTimestampWithUtc(scorecard.rls_verification.last_run_at)
-                : "never"}
-            </span>
+            <div className="context-summary-row">
+              <span role="status" aria-live="polite" className="context-primary break-anywhere">
+                <span className="context-item">
+                  <span className="context-label">Tenant</span>{" "}
+                  <strong>{session.tenant.name}</strong>{" "}
+                  <span className="mono context-code">{session.tenant.short_code}</span>
+                </span>
+                <span className="context-sep" aria-hidden="true">
+                  ·
+                </span>
+                <span className="context-item">
+                  <span className="context-label">Role</span>{" "}
+                  <span className="mono">{session.actor.role}</span>
+                </span>
+                <span className="context-sep" aria-hidden="true">
+                  ·
+                </span>
+                <span className="context-item">
+                  <span className="context-label">Expires</span>{" "}
+                  <span className="tabular">{formatTimestampWithUtc(session.expires_at)}</span>
+                </span>
+              </span>
+
+              <details className="shell-details">
+                <summary className="shell-details-summary">Session &amp; RLS details</summary>
+                <div className="shell-details-body">
+                  <dl className="shell-details-grid">
+                    <dt>Actor</dt>
+                    <dd className="mono break-anywhere">{session.actor.sub}</dd>
+                    <dt>Session expires</dt>
+                    <dd className="tabular">{formatTimestampWithUtc(session.expires_at)}</dd>
+                    {scorecard ? (
+                      <>
+                        <dt>RLS suite</dt>
+                        <dd className="mono break-anywhere">
+                          {scorecard.rls_verification.suite_revision ?? "not recorded"}
+                        </dd>
+                        <dt>Tested tenants</dt>
+                        <dd className="break-anywhere">
+                          {scorecard.rls_verification.tested_tenants.length > 0
+                            ? scorecard.rls_verification.tested_tenants.join(", ")
+                            : "none"}
+                        </dd>
+                        <dt>Last RLS run</dt>
+                        <dd className="tabular">
+                          {scorecard.rls_verification.last_run_at
+                            ? formatTimestampWithUtc(scorecard.rls_verification.last_run_at)
+                            : "never"}
+                        </dd>
+                      </>
+                    ) : null}
+                  </dl>
+                </div>
+              </details>
+            </div>
           ) : null}
           {simulatorResult && session && !contextLoading ? (
-            <div className="row grow">
-              <span className="badge badge-citation">Synthetic demo data</span>
-              <span className="break-anywhere" role="status" aria-live="polite">
-                Scenario run <span className="mono">{simulatorResult.run_id}</span> · scenario{" "}
-                <span className="mono">{simulatorResult.scenario_id}</span> · final status{" "}
-                <span className="mono">{simulatorResult.final_status}</span> · idempotency{" "}
-                <span className="mono">{simulatorResult.idempotency_outcome}</span> · ERP retries{" "}
-                <span className="mono tabular">{simulatorResult.erp_retry_count}</span> · audit{" "}
-                <span className="mono">{simulatorResult.audit_event_id}</span>
-              </span>
-              <button
-                type="button"
-                className="btn btn-secondary btn-small"
-                onClick={() => onOpenSimulatorCase(simulatorResult.case_id)}
-              >
-                Open created case
-              </button>
+            <div className="context-sim-row">
+              <div className="row grow">
+                <span className="badge badge-citation">Synthetic demo data</span>
+                <span className="break-anywhere" role="status" aria-live="polite">
+                  Scenario <span className="mono">{simulatorResult.scenario_id}</span> ·{" "}
+                  <span className="mono">{simulatorResult.final_status}</span> · idempotency{" "}
+                  <span className="mono">{simulatorResult.idempotency_outcome}</span>
+                </span>
+              </div>
+              <div className="context-sim-actions">
+                <details className="shell-details">
+                  <summary className="shell-details-summary">Run details</summary>
+                  <div className="shell-details-body">
+                    <dl className="shell-details-grid">
+                      <dt>Run ID</dt>
+                      <dd className="mono break-anywhere">{simulatorResult.run_id}</dd>
+                      <dt>ERP retries</dt>
+                      <dd className="mono tabular">{simulatorResult.erp_retry_count}</dd>
+                      <dt>Audit event</dt>
+                      <dd className="mono break-anywhere">{simulatorResult.audit_event_id}</dd>
+                    </dl>
+                  </div>
+                </details>
+                <button
+                  type="button"
+                  className="btn btn-shell-secondary btn-small"
+                  onClick={() => onOpenSimulatorCase(simulatorResult.case_id)}
+                >
+                  Open created case
+                </button>
+              </div>
             </div>
           ) : null}
           {simError ? (
