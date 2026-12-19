@@ -676,40 +676,11 @@ def _case_pause_reason(row: dict[str, Any]) -> str | None:
     return reason
 
 
-_UNKNOWN_ERP_TIMELINE_NODES = frozenset({
-    "erp_unknown_outcome",
-    "erp_receipt_payload_mismatch",
-})
-_RECONCILED_ERP_TIMELINE_NODES = frozenset({
-    "erp_receipt_reconciled",
-    "erp_posted",
-})
-
-
-def _escalation_pause_reason(
-    pause_reason: str | None, timeline: list[dict[str, Any]],
-) -> str | None:
-    """Keep explicit unknown ERP outcomes visible on escalated cases until reconciled."""
-    if pause_reason not in ("UNKNOWN_OUTCOME", "RECONCILE_UNKNOWN"):
-        return None
-    latest_unknown_seq = -1
-    latest_reconciled_seq = -1
-    for index, event in enumerate(timeline):
-        if not isinstance(event, dict):
-            continue
-        node_name = str(event.get("node_name") or "").lower()
-        cursor_seq = event.get("cursor_seq")
-        seq = cursor_seq if type(cursor_seq) is int else index + 1
-        if (
-            node_name in _UNKNOWN_ERP_TIMELINE_NODES
-            or event.get("verdict") == "UNKNOWN_OUTCOME"
-        ):
-            latest_unknown_seq = max(latest_unknown_seq, seq)
-        elif node_name in _RECONCILED_ERP_TIMELINE_NODES:
-            latest_reconciled_seq = max(latest_reconciled_seq, seq)
-    if latest_reconciled_seq >= 0 and latest_reconciled_seq >= latest_unknown_seq:
-        return None
-    return pause_reason
+def _escalation_pause_reason(pause_reason: str | None) -> str | None:
+    """Preserve a locked unknown ERP outcome verbatim until reconciliation changes the case."""
+    if pause_reason in ("UNKNOWN_OUTCOME", "RECONCILE_UNKNOWN"):
+        return pause_reason
+    return None
 
 
 def _summarize_case(row: dict[str, Any], *, live_policy_version: int) -> dict[str, Any]:
@@ -2566,9 +2537,9 @@ async def submit_case_decision(
             else []
         )
 
-        # Direct audited service transition for POLICY_BLOCKED or UNKNOWN_OUTCOME escalation (ended graph).
+        # Direct audited service transition for POLICY_BLOCKED or unknown ERP outcome escalation (ended graph).
         if request.decision == "ESCALATE" and (
-            status == "POLICY_BLOCKED" or pause_reason == "UNKNOWN_OUTCOME"
+            status == "POLICY_BLOCKED" or pause_reason in ("UNKNOWN_OUTCOME", "RECONCILE_UNKNOWN")
         ):
             now = datetime.now(UTC)
             new_checkpoint = checkpoint_ver + 1
@@ -2599,9 +2570,7 @@ async def submit_case_decision(
                         },
                     )
                 timeline = list(current.timeline_json or [])
-                escalated_pause_reason = _escalation_pause_reason(
-                    current.pause_reason, timeline,
-                )
+                escalated_pause_reason = _escalation_pause_reason(current.pause_reason)
                 timeline.append(build_timeline_event(
                     cursor_seq=len(timeline) + 1, node_name="human_escalation",
                     state="completed", duration_ms=0, verdict="ESCALATED",

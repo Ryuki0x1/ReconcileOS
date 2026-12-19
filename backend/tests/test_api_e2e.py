@@ -792,8 +792,11 @@ async def test_checkpoint_identity_and_redacted_failure_logging(
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_no_timeline_unknown_escalation_preserves_pause_and_replay(
+@pytest.mark.parametrize("pause_reason", ["UNKNOWN_OUTCOME", "RECONCILE_UNKNOWN"])
+@pytest.mark.parametrize("stale_event", [None, "erp_posted", "erp_receipt_reconciled"])
+async def test_unknown_erp_escalation_preserves_pause_and_replay(
     integration_urls: dict[str, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+    pause_reason: str, stale_event: str | None,
 ) -> None:
     _use_trusted_webhook_fixture(monkeypatch)
     async with _live_e2e_harness(integration_urls, monkeypatch, tmp_path) as env:
@@ -836,19 +839,43 @@ async def test_no_timeline_unknown_escalation_preserves_pause_and_replay(
         assert unknown.json()["error_code"] == "ERP_OUTCOME_UNKNOWN"
         case_id = unknown.json()["detail"]["case_id"]
         detail_path = f"/api/v1/cases/{case_id}"
+
+        stale_timeline: list[dict[str, Any]] = []
+        if stale_event is not None:
+            stale_timeline.append(case_service.build_timeline_event(
+                cursor_seq=1, node_name=stale_event, state="completed",
+                duration_ms=0, verdict="", reason="Historical ERP reconciliation",
+                trace_id=None,
+            ))
+        async with tenant_session(tenant) as session:
+            await session.execute(text(
+                "UPDATE exception_cases SET pause_reason = :reason, "
+                "timeline_json = CAST(:timeline AS jsonb) "
+                "WHERE id = CAST(:id AS uuid)"
+            ), {
+                "reason": pause_reason,
+                "timeline": json.dumps(stale_timeline),
+                "id": case_id,
+            })
+
+        expected_timeline = [ev["node_name"] for ev in stale_timeline]
         before = await client.get(detail_path, headers=analyst)
         assert before.status_code == 200, before.text
         assert before.json()["case_summary"]["status"] == "HITL_PAUSED"
-        assert before.json()["case_summary"]["pause_reason"] == "UNKNOWN_OUTCOME"
-        assert before.json()["timeline_events"] == []
+        assert before.json()["case_summary"]["pause_reason"] == pause_reason
+        assert [
+            ev["node_name"] for ev in before.json()["timeline_events"]
+        ] == expected_timeline
         async with tenant_session(tenant) as session:
             stored = (await session.execute(text(
                 "SELECT status, pause_reason, timeline_json FROM exception_cases "
                 "WHERE id = CAST(:id AS uuid)"
             ), {"id": case_id})).mappings().one()
-        assert (stored["status"], stored["pause_reason"], stored["timeline_json"]) == (
-            "HITL_PAUSED", "UNKNOWN_OUTCOME", [],
-        )
+        assert (
+            stored["status"],
+            stored["pause_reason"],
+            [ev["node_name"] for ev in stored["timeline_json"]],
+        ) == ("HITL_PAUSED", pause_reason, expected_timeline)
 
         escalation_key = "no-timeline-unknown-escalate"
         escalation_payload = {
@@ -869,10 +896,12 @@ async def test_no_timeline_unknown_escalation_preserves_pause_and_replay(
         assert detail.status_code == 200, detail.text
         case = detail.json()
         assert case["case_summary"]["status"] == "ESCALATED"
-        assert case["case_summary"]["pause_reason"] == "UNKNOWN_OUTCOME"
+        assert case["case_summary"]["pause_reason"] == pause_reason
         assert case["case_summary"]["erp_posting_id"] is None
         assert case["case_summary"]["checkpoint_version"] == 2
-        assert [ev["node_name"] for ev in case["timeline_events"]] == ["human_escalation"]
+        assert [
+            ev["node_name"] for ev in case["timeline_events"]
+        ] == [*expected_timeline, "human_escalation"]
         assert case["allowed_actions"]["escalate"] is False
 
         audit = await client.get(f"{detail_path}/audit", headers=auditor)
@@ -882,8 +911,8 @@ async def test_no_timeline_unknown_escalation_preserves_pause_and_replay(
             if ev["action"] == "CASE_ESCALATED"
         ]
         assert len(escalations) == 1
-        assert escalations[0]["before_state"]["pause_reason"] == "UNKNOWN_OUTCOME"
-        assert escalations[0]["after_state"]["pause_reason"] == "UNKNOWN_OUTCOME"
+        assert escalations[0]["before_state"]["pause_reason"] == pause_reason
+        assert escalations[0]["after_state"]["pause_reason"] == pause_reason
         assert escalations[0]["idempotency_key"] == escalation_key
 
         replay = await client.post(
@@ -895,11 +924,11 @@ async def test_no_timeline_unknown_escalation_preserves_pause_and_replay(
         assert replay.json()["audit_event_id"] == escalated.json()["audit_event_id"]
         after_replay = await client.get(detail_path, headers=analyst)
         assert after_replay.status_code == 200, after_replay.text
-        assert after_replay.json()["case_summary"]["pause_reason"] == "UNKNOWN_OUTCOME"
+        assert after_replay.json()["case_summary"]["pause_reason"] == pause_reason
         assert after_replay.json()["case_summary"]["checkpoint_version"] == 2
-        assert [ev["node_name"] for ev in after_replay.json()["timeline_events"]] == [
-            "human_escalation",
-        ]
+        assert [
+            ev["node_name"] for ev in after_replay.json()["timeline_events"]
+        ] == [*expected_timeline, "human_escalation"]
         audit_after = await client.get(f"{detail_path}/audit", headers=auditor)
         assert audit_after.status_code == 200, audit_after.text
         assert sum(
@@ -908,6 +937,18 @@ async def test_no_timeline_unknown_escalation_preserves_pause_and_replay(
         ) == 1
         assert post_calls == 0
 
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_ordinary_escalation_clears_pause_reason(
+    integration_urls: dict[str, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    _use_trusted_webhook_fixture(monkeypatch)
+    async with _live_e2e_harness(integration_urls, monkeypatch, tmp_path) as env:
+        client: httpx.AsyncClient = env["client"]
+        analyst = await env["demo_headers"](
+            client, tenant_slug="acme-industrial", role="analyst",
+        )
         blocked = await client.post(
             "/api/v1/simulator/run",
             json={"scenario_id": "prompt_injection_dispute_email"},
@@ -938,7 +979,6 @@ async def test_no_timeline_unknown_escalation_preserves_pause_and_replay(
         assert blocked_after.json()["case_summary"]["status"] == "ESCALATED"
         assert blocked_after.json()["case_summary"]["pause_reason"] is None
         assert blocked_after.json()["timeline_events"][-1]["node_name"] == "human_escalation"
-        assert post_calls == 0
 
 
 @pytest.mark.parametrize(
