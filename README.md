@@ -121,6 +121,19 @@ Use `docker compose down` to stop the stack. `docker compose down -v` also delet
 
 See the [Self-Hosting Guide](docs/SELF_HOSTING.md) for setup and the [Deployment Runbook](docs/DEPLOYMENT_RUNBOOK.md) for upgrades, rollback, and incident response.
 
+## Read-only MCP access
+
+The optional [local MCP server](mcp-server/README.md) lets an MCP client inspect reconciliation cases through the existing FastAPI API. It exposes `list_cases` and `get_case_summary` to a tenant-bound auditor. The `get_audit_summary` tool requires explicit opt-in and case-level permission, and returns only event kinds and timestamps. Finance decisions stay in the workbench. See the [setup and live verification guide](mcp-server/README.md) for client configuration and local PostgreSQL tests.
+
+## Project status
+
+| Stage | Status |
+| --- | --- |
+| V1 · Reconciliation, policy, and approvals | Published, with a simulated ERP and self-hosting guide |
+| Phase 4 · Desktop workbench | Light layout and shadcn controls implemented. Readability and component polish in progress |
+| Phase 4 · Local MCP | Implemented and tested against FastAPI and PostgreSQL tenant isolation |
+| Enterprise rollout | Live ERP connectors and remote MCP authorization remain future work |
+
 ## Architecture
 
 ```mermaid
