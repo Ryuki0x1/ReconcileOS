@@ -1,0 +1,553 @@
+{
+  "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "tenant_short_code": "ACME",
+  "actor_role": "auditor",
+  "audit_events": [
+    {
+      "seq_id": 1,
+      "event_id": "77777777-7777-4777-8777-000000000001",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "LLM_PROPOSED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-1",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-0",
+      "event_hash": "synthetic-hash-1",
+      "created_at": "2026-12-20T10:00:00+00:00"
+    },
+    {
+      "seq_id": 2,
+      "event_id": "77777777-7777-4777-8777-000000000002",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "HUMAN_DECISION",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-2",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-1",
+      "event_hash": "synthetic-hash-2",
+      "created_at": "2026-12-20T10:00:01+00:00"
+    },
+    {
+      "seq_id": 3,
+      "event_id": "77777777-7777-4777-8777-000000000003",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "POLICY_BLOCKED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-3",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-2",
+      "event_hash": "synthetic-hash-3",
+      "created_at": "2026-12-20T10:00:02+00:00"
+    },
+    {
+      "seq_id": 4,
+      "event_id": "77777777-7777-4777-8777-000000000004",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "ESCALATED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-4",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-3",
+      "event_hash": "synthetic-hash-4",
+      "created_at": "2026-12-20T10:00:03+00:00"
+    },
+    {
+      "seq_id": 5,
+      "event_id": "77777777-7777-4777-8777-000000000005",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "LLM_PROPOSED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-5",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-4",
+      "event_hash": "synthetic-hash-5",
+      "created_at": "2026-12-20T10:00:04+00:00"
+    },
+    {
+      "seq_id": 6,
+      "event_id": "77777777-7777-4777-8777-000000000006",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "HUMAN_DECISION",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-6",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-5",
+      "event_hash": "synthetic-hash-6",
+      "created_at": "2026-12-20T10:00:05+00:00"
+    },
+    {
+      "seq_id": 7,
+      "event_id": "77777777-7777-4777-8777-000000000007",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "POLICY_BLOCKED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-7",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-6",
+      "event_hash": "synthetic-hash-7",
+      "created_at": "2026-12-20T10:00:06+00:00"
+    },
+    {
+      "seq_id": 8,
+      "event_id": "77777777-7777-4777-8777-000000000008",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "ESCALATED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-8",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-7",
+      "event_hash": "synthetic-hash-8",
+      "created_at": "2026-12-20T10:00:07+00:00"
+    },
+    {
+      "seq_id": 9,
+      "event_id": "77777777-7777-4777-8777-000000000009",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "LLM_PROPOSED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-9",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-8",
+      "event_hash": "synthetic-hash-9",
+      "created_at": "2026-12-20T10:00:08+00:00"
+    },
+    {
+      "seq_id": 10,
+      "event_id": "77777777-7777-4777-8777-000000000010",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "HUMAN_DECISION",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-10",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-9",
+      "event_hash": "synthetic-hash-10",
+      "created_at": "2026-12-20T10:00:09+00:00"
+    },
+    {
+      "seq_id": 11,
+      "event_id": "77777777-7777-4777-8777-000000000011",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "POLICY_BLOCKED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-11",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-10",
+      "event_hash": "synthetic-hash-11",
+      "created_at": "2026-12-20T10:00:10+00:00"
+    },
+    {
+      "seq_id": 12,
+      "event_id": "77777777-7777-4777-8777-000000000012",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "ESCALATED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-12",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-11",
+      "event_hash": "synthetic-hash-12",
+      "created_at": "2026-12-20T10:00:11+00:00"
+    },
+    {
+      "seq_id": 13,
+      "event_id": "77777777-7777-4777-8777-000000000013",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "LLM_PROPOSED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-13",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-12",
+      "event_hash": "synthetic-hash-13",
+      "created_at": "2026-12-20T10:00:12+00:00"
+    },
+    {
+      "seq_id": 14,
+      "event_id": "77777777-7777-4777-8777-000000000014",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "HUMAN_DECISION",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-14",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-13",
+      "event_hash": "synthetic-hash-14",
+      "created_at": "2026-12-20T10:00:13+00:00"
+    },
+    {
+      "seq_id": 15,
+      "event_id": "77777777-7777-4777-8777-000000000015",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "POLICY_BLOCKED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-15",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-14",
+      "event_hash": "synthetic-hash-15",
+      "created_at": "2026-12-20T10:00:14+00:00"
+    },
+    {
+      "seq_id": 16,
+      "event_id": "77777777-7777-4777-8777-000000000016",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "ESCALATED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-16",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-15",
+      "event_hash": "synthetic-hash-16",
+      "created_at": "2026-12-20T10:00:15+00:00"
+    },
+    {
+      "seq_id": 17,
+      "event_id": "77777777-7777-4777-8777-000000000017",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "LLM_PROPOSED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-17",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-16",
+      "event_hash": "synthetic-hash-17",
+      "created_at": "2026-12-20T10:00:16+00:00"
+    },
+    {
+      "seq_id": 18,
+      "event_id": "77777777-7777-4777-8777-000000000018",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "HUMAN_DECISION",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-18",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-17",
+      "event_hash": "synthetic-hash-18",
+      "created_at": "2026-12-20T10:00:17+00:00"
+    },
+    {
+      "seq_id": 19,
+      "event_id": "77777777-7777-4777-8777-000000000019",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "POLICY_BLOCKED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-19",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-18",
+      "event_hash": "synthetic-hash-19",
+      "created_at": "2026-12-20T10:00:18+00:00"
+    },
+    {
+      "seq_id": 20,
+      "event_id": "77777777-7777-4777-8777-000000000020",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "ESCALATED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-20",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-19",
+      "event_hash": "synthetic-hash-20",
+      "created_at": "2026-12-20T10:00:19+00:00"
+    },
+    {
+      "seq_id": 21,
+      "event_id": "77777777-7777-4777-8777-000000000021",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "LLM_PROPOSED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-21",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-20",
+      "event_hash": "synthetic-hash-21",
+      "created_at": "2026-12-20T10:00:20+00:00"
+    },
+    {
+      "seq_id": 22,
+      "event_id": "77777777-7777-4777-8777-000000000022",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "HUMAN_DECISION",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-22",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-21",
+      "event_hash": "synthetic-hash-22",
+      "created_at": "2026-12-20T10:00:21+00:00"
+    },
+    {
+      "seq_id": 23,
+      "event_id": "77777777-7777-4777-8777-000000000023",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "actor_sub": "demo:analyst:synthetic",
+      "actor_role": "analyst",
+      "action": "POLICY_BLOCKED",
+      "reason": "Synthetic free-text audit reason that must be excluded",
+      "before_state": {
+        "status": "HITL_PAUSED"
+      },
+      "after_state": {
+        "status": "HITL_PAUSED"
+      },
+      "policy_version": 1,
+      "checkpoint_ref": "synthetic-thread-ref",
+      "idempotency_key": "synthetic-idem-key-23",
+      "erp_posting_id": null,
+      "prev_hash": "synthetic-prev-hash-22",
+      "event_hash": "synthetic-hash-23",
+      "created_at": "2026-12-20T10:00:22+00:00"
+    }
+  ],
+  "idempotency_records": [
+    {
+      "id": "88888888-8888-4888-8888-888888888888",
+      "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "scope": "webhook_invoice",
+      "idempotency_key": "synthetic-idem-key-1",
+      "request_hash": "synthetic-request-hash",
+      "outcome": "ACCEPTED",
+      "attempt_generation": 1,
+      "erp_posting_id": null,
+      "response_json": {
+        "note": "Synthetic raw response must be excluded"
+      },
+      "created_at": "2026-12-20T09:59:00+00:00",
+      "updated_at": "2026-12-20T09:59:01+00:00"
+    }
+  ]
+}

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
+  ArrowRight,
   Check,
   Copy,
   Lock,
   RefreshCw,
+  RotateCcw,
   ScrollText,
   TriangleExclamationPoint,
 } from "lucide-react";
@@ -43,6 +45,7 @@ import {
   idempotencyOutcomeLabel,
   safePrettyJson,
 } from "../lib/format";
+import { Button } from "./Button";
 import { IdempotencyOutcomeBadge } from "./StatusBadge";
 import { Tabs } from "./Tabs";
 
@@ -359,17 +362,18 @@ function DecisionPanel({
     if (!decision) {
       return [];
     }
-    const rows: { label: string; value: string }[] = [
+    const rows: { label: string; value: string; mono?: boolean; amount?: boolean }[] = [
       { label: "Tenant", value: `${tenantName} (${tenantShortCode})` },
-      { label: "Invoice", value: summary.external_invoice_id },
+      { label: "Invoice", value: summary.external_invoice_id, mono: true },
       { label: "Decision", value: decisionLabel(decision) },
-      { label: "Invoice total", value: invoiceTotalDisplay },
-      { label: "Matched payable total", value: matchedPayableDisplay },
+      { label: "Invoice total", value: invoiceTotalDisplay, amount: true },
+      { label: "Matched payable total", value: matchedPayableDisplay, amount: true },
     ];
     if (decision === "APPROVE_POST") {
       rows.push({
         label: "Amount to post",
         value: `${invoiceTotalDisplay} (balanced against matched payable ${matchedPayableDisplay})`,
+        amount: true,
       });
       rows.push({
         label: "ERP destination",
@@ -382,8 +386,13 @@ function DecisionPanel({
           shortPayAmount === ""
             ? "Not entered"
             : `${formatDecimalString(shortPayAmount)} ${summary.currency}`,
+        amount: shortPayAmount !== "",
       });
-      rows.push({ label: "Eligible outstanding balance", value: matchedPayableDisplay });
+      rows.push({
+        label: "Eligible outstanding balance",
+        value: matchedPayableDisplay,
+        amount: true,
+      });
       rows.push({
         label: "ERP destination",
         value: "Legacy ERP tenant-scoped short-pay posting; success requires persisted ERP acknowledgement.",
@@ -395,6 +404,7 @@ function DecisionPanel({
           creditMemoAmount === ""
             ? "Not entered"
             : `${formatDecimalString(creditMemoAmount)} ${summary.currency}`,
+        amount: creditMemoAmount !== "",
       });
       rows.push({
         label: "Acknowledgement",
@@ -411,6 +421,7 @@ function DecisionPanel({
     rows.push({
       label: "Versions",
       value: `Policy v${summary.policy_version} · Checkpoint v${summary.checkpoint_version}`,
+      mono: true,
     });
     return rows;
   }, [
@@ -493,23 +504,26 @@ function DecisionPanel({
                   drawer or switching cases does not cancel this locked submission.
                 </span>
                 <div className="row">
-                  <button
+                  <Button
                     type="button"
-                    className="btn btn-secondary btn-small"
+                    variant="secondary"
+                    size="sm"
+                    icon={RotateCcw}
                     onClick={handleRetryOriginal}
                     disabled
                   >
                     Retry exact original submission
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="btn btn-secondary btn-small"
+                    variant="quiet"
+                    size="sm"
+                    icon={RefreshCw}
                     onClick={handleCheckStatus}
                     disabled
                   >
-                    <RefreshCw size={14} aria-hidden="true" />
                     Reconcile / Check status
-                  </button>
+                  </Button>
                 </div>
               </>
             ) : (
@@ -590,23 +604,26 @@ function DecisionPanel({
                   </span>
                 ) : null}
                 <div className="row">
-                  <button
+                  <Button
                     type="button"
-                    className="btn btn-secondary btn-small"
+                    variant="secondary"
+                    size="sm"
+                    icon={RotateCcw}
                     onClick={handleRetryOriginal}
                     disabled={inFlight}
                   >
                     Retry exact original submission
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="btn btn-secondary btn-small"
+                    variant="quiet"
+                    size="sm"
+                    icon={RefreshCw}
                     onClick={handleCheckStatus}
                     disabled={inFlight}
                   >
-                    <RefreshCw size={14} aria-hidden="true" />
                     Reconcile / Check status
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
@@ -903,7 +920,13 @@ function DecisionPanel({
                 {summaryRows.map((row) => (
                   <div key={row.label} style={{ display: "contents" }}>
                     <dt>{row.label}</dt>
-                    <dd>{row.value}</dd>
+                    <dd
+                      className={
+                        row.mono ? "mono tabular" : row.amount ? "amount tabular" : undefined
+                      }
+                    >
+                      {row.value}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -948,13 +971,17 @@ function DecisionPanel({
               ) : null}
             </div>
 
-            <button
+            <Button
               type="submit"
-              className={`btn btn-block${decision === "APPROVE_POST" ? " btn-primary" : ""}`}
+              variant={decision === "APPROVE_POST" ? "primary" : "secondary"}
+              size="lg"
+              block
+              icon={decision === "APPROVE_POST" ? Check : ArrowRight}
+              busy={inFlight}
               disabled={inFlight || unresolvedIntent !== null}
             >
               {inFlight ? "Submitting decision..." : decisionSubmitLabel(decision)}
-            </button>
+            </Button>
             <p className="small muted">
               One in-flight submission per intent with a stable X-Idempotency-Key. Policy,
               checkpoint, RBAC, scan and dual-approval gates remain authoritative on the server.
@@ -1168,9 +1195,15 @@ export function ActionsAside({
         <strong>Audit fetch failed (separate from any decision receipt)</strong>
         <span className="break-anywhere">{auditError}</span>
         <div>
-          <button type="button" className="btn btn-secondary btn-small" onClick={reloadAudit}>
+          <Button
+            type="button"
+            variant="quiet"
+            size="sm"
+            icon={RefreshCw}
+            onClick={reloadAudit}
+          >
             Retry audit
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -1246,9 +1279,15 @@ export function ActionsAside({
         <strong>Idempotency fetch failed</strong>
         <span className="break-anywhere">{auditError}</span>
         <div>
-          <button type="button" className="btn btn-secondary btn-small" onClick={reloadAudit}>
+          <Button
+            type="button"
+            variant="quiet"
+            size="sm"
+            icon={RefreshCw}
+            onClick={reloadAudit}
+          >
             Retry records
-          </button>
+          </Button>
         </div>
       </div>
     </div>

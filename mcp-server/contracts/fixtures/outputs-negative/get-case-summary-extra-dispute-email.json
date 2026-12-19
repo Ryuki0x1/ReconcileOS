@@ -1,0 +1,10 @@
+{
+  "status": "HITL_PAUSED",
+  "currency": "USD",
+  "matched_payable_total": "1050.0000",
+  "line_differences": [],
+  "citation_identifiers": [],
+  "dispute_email": {
+    "body_text": "Synthetic raw email body that must never be emitted"
+  }
+}

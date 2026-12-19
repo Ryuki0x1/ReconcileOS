@@ -23,6 +23,7 @@ import { MatchLedger } from "../components/MatchLedger";
 import { Modal } from "../components/Modal";
 import { QueuePanel } from "../components/QueuePanel";
 import { Timeline } from "../components/Timeline";
+import { ScrollProgress } from "../components/ui/magic/scroll-progress";
 
 export interface OpenCaseRequest {
   caseId: string;
@@ -123,7 +124,16 @@ export function WorkbenchView({
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
   const [evidenceTab, setEvidenceTab] = useState<EvidenceTab>("contract");
   const [citationFocusRequest, setCitationFocusRequest] = useState<CitationFocusRequest | null>(null);
+  const [ledgerAnnouncement, setLedgerAnnouncement] = useState("");
   const citationNonceRef = useRef(0);
+  const citationOriginRef = useRef<{
+    caseId: string;
+    lineId: string;
+    element: HTMLElement | null;
+  } | null>(null);
+  const prevDetailRef = useRef<{ caseId: string; lineIds: Set<string> } | null>(null);
+  const focusScopeRef = useRef<"evidence" | "ledger" | null>(null);
+  const focusedLedgerLineIdRef = useRef<string | null>(null);
 
   const [shortcutsEnabled, setShortcutsEnabled] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -155,6 +165,53 @@ export function WorkbenchView({
   }, [isWide]);
 
   useEffect(() => {
+    const handleFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        focusScopeRef.current = null;
+        focusedLedgerLineIdRef.current = null;
+        return;
+      }
+      const evidenceEl = document.getElementById("evidence-panel");
+      if (evidenceEl && evidenceEl.contains(target)) {
+        focusScopeRef.current = "evidence";
+        focusedLedgerLineIdRef.current = null;
+        return;
+      }
+      const ledgerEl = document.getElementById("ledger-section");
+      if (ledgerEl && ledgerEl.contains(target)) {
+        focusScopeRef.current = "ledger";
+        const lineControl = target.closest("[data-line-id]");
+        focusedLedgerLineIdRef.current = lineControl?.getAttribute("data-line-id") ?? null;
+        return;
+      }
+      focusScopeRef.current = null;
+      focusedLedgerLineIdRef.current = null;
+    };
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) {
+        focusScopeRef.current = null;
+        focusedLedgerLineIdRef.current = null;
+        return;
+      }
+      const evidenceEl = document.getElementById("evidence-panel");
+      const ledgerEl = document.getElementById("ledger-section");
+      if (evidenceEl?.contains(target) || ledgerEl?.contains(target)) {
+        return;
+      }
+      focusScopeRef.current = null;
+      focusedLedgerLineIdRef.current = null;
+    };
+    document.addEventListener("focusin", handleFocusIn, true);
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    return () => {
+      document.removeEventListener("focusin", handleFocusIn, true);
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+    };
+  }, []);
+
+  useEffect(() => {
     if (openCaseRequest && lastOpenCaseNonceRef.current !== openCaseRequest.nonce) {
       lastOpenCaseNonceRef.current = openCaseRequest.nonce;
       setSelectedCaseId(openCaseRequest.caseId);
@@ -164,6 +221,11 @@ export function WorkbenchView({
       setSelectedLineId(null);
       setEvidenceTab("contract");
       setCitationFocusRequest(null);
+      setLedgerAnnouncement("");
+      citationOriginRef.current = null;
+      prevDetailRef.current = null;
+      focusScopeRef.current = null;
+      focusedLedgerLineIdRef.current = null;
       setRefreshToken((value) => value + 1);
       setQueueOpen(false);
       setAsideOpen(false);
@@ -242,6 +304,11 @@ export function WorkbenchView({
         setSelectedLineId(null);
         setEvidenceTab("contract");
         setCitationFocusRequest(null);
+        setLedgerAnnouncement("");
+        citationOriginRef.current = null;
+        prevDetailRef.current = null;
+        focusScopeRef.current = null;
+        focusedLedgerLineIdRef.current = null;
       }
       if (isNarrow) {
         setQueueOpen(false);
@@ -269,20 +336,168 @@ export function WorkbenchView({
     }
   }, [onClearUnresolvedIntent, unresolvedIntentKey]);
 
-  const handleOpenCitation = useCallback((line: LedgerLineResponse) => {
-    setSelectedLineId(line.line_id);
-    setEvidenceTab("contract");
-    citationNonceRef.current += 1;
-    setCitationFocusRequest({
-      clauseId: line.linked_clause_id,
-      nonce: citationNonceRef.current,
-    });
+  const focusLedgerHeadingForRemovedLine = useCallback((lineId: string) => {
+    const heading = document.getElementById("ledger-heading");
+    if (heading) {
+      heading.focus({ preventScroll: false });
+      heading.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    setLedgerAnnouncement(
+      `Line ${lineId} is no longer available after refresh. Focus moved to the three-way match ledger.`,
+    );
+    focusScopeRef.current = null;
+    focusedLedgerLineIdRef.current = null;
   }, []);
 
-  const handleBackToLine = useCallback((lineId: string) => {
+  useEffect(() => {
+    if (!detail) {
+      if (!selectedCaseId) {
+        prevDetailRef.current = null;
+        citationOriginRef.current = null;
+      }
+      return;
+    }
+    const currentCaseId = detail.case_summary.id;
+    const currentLineIds = new Set(detail.ledger_lines.map((line) => line.line_id));
+    const prev = prevDetailRef.current;
+
+    if (prev && prev.caseId === currentCaseId) {
+      const origin = citationOriginRef.current;
+      const originRemoved = Boolean(
+        origin &&
+          origin.caseId === currentCaseId &&
+          prev.lineIds.has(origin.lineId) &&
+          !currentLineIds.has(origin.lineId),
+      );
+      if (origin && (origin.caseId !== currentCaseId || !currentLineIds.has(origin.lineId))) {
+        citationOriginRef.current = null;
+      }
+
+      const selectedLineRemoved =
+        selectedLineId !== null &&
+        prev.lineIds.has(selectedLineId) &&
+        !currentLineIds.has(selectedLineId);
+      const focusedLedgerLineId = focusedLedgerLineIdRef.current;
+      const focusedLedgerLineRemoved =
+        focusedLedgerLineId !== null &&
+        prev.lineIds.has(focusedLedgerLineId) &&
+        !currentLineIds.has(focusedLedgerLineId);
+
+      if (selectedLineRemoved || focusedLedgerLineRemoved || originRemoved) {
+        const active = document.activeElement;
+        const evidenceEl = document.getElementById("evidence-panel");
+        const focusLost =
+          !active ||
+          active === document.body ||
+          active === document.documentElement ||
+          !document.contains(active);
+        const wasInEvidence =
+          selectedLineRemoved &&
+          focusScopeRef.current === "evidence" &&
+          (focusLost || Boolean(evidenceEl?.contains(active)));
+        const wasOnRemovedLedgerLine =
+          focusedLedgerLineRemoved &&
+          focusScopeRef.current === "ledger" &&
+          focusLost;
+
+        if (selectedLineRemoved) {
+          setSelectedLineId(null);
+        }
+
+        if (wasOnRemovedLedgerLine && focusedLedgerLineId) {
+          focusLedgerHeadingForRemovedLine(focusedLedgerLineId);
+        } else if (wasInEvidence && selectedLineId) {
+          focusLedgerHeadingForRemovedLine(selectedLineId);
+        } else {
+          if (focusedLedgerLineRemoved) {
+            focusedLedgerLineIdRef.current = null;
+          }
+          const removedLineId = focusedLedgerLineRemoved
+            ? focusedLedgerLineId
+            : selectedLineRemoved
+              ? selectedLineId
+              : origin?.lineId ?? null;
+          if (removedLineId) {
+            setLedgerAnnouncement(`Line ${removedLineId} is no longer available after refresh.`);
+          }
+        }
+      }
+    }
+
+    prevDetailRef.current = { caseId: currentCaseId, lineIds: currentLineIds };
+  }, [detail, focusLedgerHeadingForRemovedLine, selectedCaseId, selectedLineId]);
+
+  const handleOpenCitation = useCallback(
+    (line: LedgerLineResponse, origin?: HTMLButtonElement | null) => {
+      const caseId = detail?.case_summary.id ?? selectedCaseId ?? "";
+      citationOriginRef.current = {
+        caseId,
+        lineId: line.line_id,
+        element: origin ?? null,
+      };
+      setLedgerAnnouncement("");
+      setSelectedLineId(line.line_id);
+      setEvidenceTab("contract");
+      citationNonceRef.current += 1;
+      setCitationFocusRequest({
+        clauseId: line.linked_clause_id,
+        nonce: citationNonceRef.current,
+      });
+    },
+    [detail?.case_summary.id, selectedCaseId],
+  );
+
+  const handleBackToLine = useCallback(
+    (lineId: string) => {
+      const currentCaseId = detail?.case_summary.id ?? selectedCaseId ?? "";
+      const lineExists = Boolean(
+        detail?.ledger_lines.some((line) => line.line_id === lineId),
+      );
+      if (!lineExists) {
+        setSelectedLineId(null);
+        if (citationOriginRef.current?.lineId === lineId) {
+          citationOriginRef.current = null;
+        }
+        focusLedgerHeadingForRemovedLine(lineId);
+        return;
+      }
+
+      setSelectedLineId(lineId);
+      const origin = citationOriginRef.current;
+      if (
+        origin &&
+        origin.caseId === currentCaseId &&
+        origin.lineId === lineId &&
+        origin.element &&
+        document.contains(origin.element)
+      ) {
+        origin.element.focus({ preventScroll: false });
+        origin.element.scrollIntoView({ block: "nearest", inline: "nearest" });
+        return;
+      }
+      const citationButton = document.getElementById(`line-citation-${lineId}`);
+      if (citationButton) {
+        citationButton.focus({ preventScroll: false });
+        citationButton.scrollIntoView({ block: "nearest", inline: "nearest" });
+        return;
+      }
+      const inspectButton = document.getElementById(`line-inspect-${lineId}`);
+      if (inspectButton) {
+        inspectButton.focus({ preventScroll: false });
+        inspectButton.scrollIntoView({ block: "nearest", inline: "nearest" });
+        setLedgerAnnouncement(
+          `Citation link for line ${lineId} is no longer available. Focus moved to line ${lineId}.`,
+        );
+        return;
+      }
+      focusLedgerHeadingForRemovedLine(lineId);
+    },
+    [detail, focusLedgerHeadingForRemovedLine, selectedCaseId],
+  );
+
+  const handleSelectLine = useCallback((lineId: string) => {
+    setLedgerAnnouncement("");
     setSelectedLineId(lineId);
-    const target = document.getElementById(`line-inspect-${lineId}`);
-    target?.focus();
   }, []);
 
   const openHelp = useCallback(() => {
@@ -391,6 +606,7 @@ export function WorkbenchView({
 
   return (
     <div className="workbench-view">
+      {isWide ? <ScrollProgress className="ros-scroll-progress" aria-hidden="true" /> : null}
       {isNarrow ? (
         <div className="workbench-mobile-bar">
           <button
@@ -418,13 +634,14 @@ export function WorkbenchView({
         ) : null}
 
         <div className="workspace-column">
-          <div className="workbench-toolbar">
-            <div className="small muted">
-              {selectedCaseId && detail
-                ? `Workspace · ${detail.case_summary.external_invoice_id}`
-                : "Workspace"}
-            </div>
-            {!isWide ? (
+          <p className="visually-hidden" role="status" aria-live="polite">
+            {ledgerAnnouncement}
+          </p>
+          {!isWide ? (
+            <div className="workbench-toolbar">
+              <div className="small muted workbench-toolbar-title">
+                {selectedCaseId && detail ? "Case workspace" : "Workspace"}
+              </div>
               <button
                 type="button"
                 className="btn"
@@ -434,8 +651,8 @@ export function WorkbenchView({
                 <PanelRightOpen size={16} aria-hidden="true" />
                 Actions &amp; audit
               </button>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
 
           {detailError && detail ? (
             <div className="banner banner-blocked" role="alert">
@@ -500,7 +717,7 @@ export function WorkbenchView({
               <MatchLedger
                 detail={detail}
                 selectedLineId={selectedLine?.line_id ?? null}
-                onSelectLine={setSelectedLineId}
+                onSelectLine={handleSelectLine}
                 onOpenCitation={handleOpenCitation}
               />
               <EvidencePanel
@@ -516,6 +733,19 @@ export function WorkbenchView({
                 allowedActionReadAudit={detail.allowed_actions.read_audit}
               />
             </>
+          ) : null}
+          {!isNarrow ? (
+            <footer className="workbench-credits" aria-label="Component credits">
+              <span>Open-source UI components</span>
+              <span aria-hidden="true">·</span>
+              <a href="https://rareui.com" target="_blank" rel="noreferrer">
+                Rare UI
+              </a>
+              <span aria-hidden="true">·</span>
+              <a href="https://magicui.design" target="_blank" rel="noreferrer">
+                Magic UI
+              </a>
+            </footer>
           ) : null}
         </div>
 

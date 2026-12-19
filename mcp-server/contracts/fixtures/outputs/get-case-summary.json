@@ -1,0 +1,35 @@
+{
+  "status": "HITL_PAUSED",
+  "currency": "USD",
+  "matched_payable_total": "1050.0000",
+  "line_differences": [
+    {
+      "line_id": "L-01",
+      "evidence_status": "VARIANCE",
+      "verdict": "PRICE_VARIANCE",
+      "amount_delta": "200.0000",
+      "received_qty_delta": "0.0000",
+      "unit_price_pct_delta": "19.0476",
+      "linked_clause_id": "PRICE-1"
+    },
+    {
+      "line_id": "L-02",
+      "evidence_status": "MISSING_EVIDENCE",
+      "verdict": "MISSING_EVIDENCE",
+      "amount_delta": null,
+      "received_qty_delta": null,
+      "unit_price_pct_delta": "0.0000",
+      "linked_clause_id": "DELIVERY-1"
+    }
+  ],
+  "citation_identifiers": [
+    {
+      "clause_id": "PRICE-1",
+      "page_number": 4
+    },
+    {
+      "clause_id": "DELIVERY-1",
+      "page_number": 6
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "error_code": "ACCESS_DENIED",
+  "message": "Access denied",
+  "correlation_id": "synth-cid-0001",
+  "detail": "Synthetic detail with token=synthetic-not-a-real-token"
+}

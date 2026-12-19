@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reconcileos.local/mcp/contracts/schemas/get-case-summary.output.schema.json",
+  "title": "get_case_summary minimized output",
+  "description": "Allowlist projection of CaseDetailResponse: status, matched payable, currency, line differences and citation identifiers only. Document content (quoted_span, section, email, notes, descriptions) is excluded. Amounts stay decimal strings. At most 32768 UTF-8 bytes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "currency",
+    "matched_payable_total",
+    "line_differences",
+    "citation_identifiers"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "HITL_PAUSED",
+        "AUTO_APPROVED",
+        "APPROVED_POSTED",
+        "POLICY_BLOCKED",
+        "ESCALATED",
+        "RESOLVED_SHORT_PAY",
+        "RESOLVED_CREDIT_MEMO"
+      ]
+    },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "matched_payable_total": {
+      "type": ["string", "null"],
+      "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+    },
+    "line_differences": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "line_id",
+          "evidence_status",
+          "verdict",
+          "amount_delta",
+          "received_qty_delta",
+          "unit_price_pct_delta",
+          "linked_clause_id"
+        ],
+        "properties": {
+          "line_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+          },
+          "evidence_status": {
+            "type": "string",
+            "enum": ["MATCHED", "VARIANCE", "MISSING_EVIDENCE", "NOT_APPLICABLE"]
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "MATCHED",
+              "PRICE_VARIANCE",
+              "QTY_VARIANCE",
+              "MISSING_EVIDENCE",
+              "NOT_APPLICABLE"
+            ]
+          },
+          "amount_delta": {
+            "type": ["string", "null"],
+            "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+          },
+          "received_qty_delta": {
+            "type": ["string", "null"],
+            "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+          },
+          "unit_price_pct_delta": {
+            "type": ["string", "null"],
+            "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+          },
+          "linked_clause_id": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$"
+          }
+        }
+      }
+    },
+    "citation_identifiers": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["clause_id", "page_number"],
+        "properties": {
+          "clause_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$"
+          },
+          "page_number": { "type": "integer", "minimum": 1 }
+        }
+      }
+    }
+  }
+}

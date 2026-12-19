@@ -1,0 +1,6 @@
+{
+  "status": ["HITL_PAUSED", "RESOLVED_SHORT_PAY"],
+  "currency": "USD",
+  "page": 2,
+  "page_size": 2
+}

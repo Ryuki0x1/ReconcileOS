@@ -1,0 +1,10 @@
+{
+  "events": [
+    {
+      "event_kind": "HUMAN_DECISION",
+      "occurred_at": "2026-12-20T10:00:00+00:00",
+      "reason": "Synthetic raw audit note that must not be emitted"
+    }
+  ],
+  "truncated": false
+}

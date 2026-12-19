@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ArrowLeft, FileText, Lock, TriangleExclamationPoint } from "lucide-react";
 import type {
   CaseDetailResponse,
@@ -10,6 +10,7 @@ import { formatDecimalString } from "../lib/decimal";
 import { formatTimestampWithUtc } from "../lib/format";
 import { InjectionStatusBadge } from "./StatusBadge";
 import { Tabs } from "./Tabs";
+import "./EvidencePanel.css";
 
 export type EvidenceTab = "contract" | "email";
 
@@ -46,6 +47,18 @@ function CitationCard({
 }) {
   const titleId = `citation-title-${index}`;
   const tenantMismatch = citation.tenant_id !== detailTenantId;
+  const metaDetailsRef = useRef<HTMLDetailsElement | null>(null);
+  const metaSummaryRef = useRef<HTMLElement | null>(null);
+
+  const handleMetaKeyDown = (event: ReactKeyboardEvent<HTMLDetailsElement>) => {
+    if (event.key === "Escape" && metaDetailsRef.current?.open) {
+      event.preventDefault();
+      event.stopPropagation();
+      metaDetailsRef.current.open = false;
+      metaSummaryRef.current?.focus();
+    }
+  };
+
   return (
     <li
       ref={cardRef}
@@ -88,34 +101,57 @@ function CitationCard({
           </div>
         </div>
       ) : null}
-      <dl className="provenance-grid">
-        <dt>Contract title</dt>
-        <dd>{citation.contract_title}</dd>
-        <dt>Version</dt>
-        <dd className="mono">{citation.contract_version}</dd>
-        <dt>Tenant ID</dt>
-        <dd className="mono break-anywhere">{citation.tenant_id}</dd>
-        <dt>Vendor</dt>
-        <dd>{citation.vendor_name ?? "Not supplied"}</dd>
-        <dt>Section</dt>
-        <dd>{citation.section}</dd>
-        <dt>Clause ID</dt>
-        <dd className="mono">{citation.clause_id}</dd>
-        <dt>Page</dt>
-        <dd className="mono">{citation.page_number}</dd>
-        <dt>Char offsets</dt>
-        <dd className="mono">
-          {citation.char_start}–{citation.char_end}
-        </dd>
-        <dt>Retrieved</dt>
-        <dd>{formatTimestampWithUtc(citation.retrieved_at)}</dd>
-        <dt>Similarity</dt>
-        <dd>
-          <span className="mono">{formatDecimalString(citation.similarity_score)}</span> —
-          ranking, not approval confidence
-        </dd>
-      </dl>
+      <div className="ep-citation-meta">
+        <span>
+          <strong>Section:</strong> {citation.section}
+        </span>
+        <span>
+          <strong>Page:</strong> <span className="mono">{citation.page_number}</span>
+        </span>
+        <span>
+          <strong>Version:</strong> <span className="mono">{citation.contract_version}</span>
+        </span>
+        {citation.vendor_name ? (
+          <span>
+            <strong>Vendor:</strong> {citation.vendor_name}
+          </span>
+        ) : null}
+      </div>
       <blockquote className="quoted-span">{citation.quoted_span}</blockquote>
+      <details ref={metaDetailsRef} className="ep-details" onKeyDown={handleMetaKeyDown}>
+        <summary ref={metaSummaryRef} className="ep-details-summary">
+          Citation provenance &amp; retrieval metadata
+        </summary>
+        <div className="ep-details-body">
+          <dl className="provenance-grid">
+            <dt>Contract title</dt>
+            <dd>{citation.contract_title}</dd>
+            <dt>Version</dt>
+            <dd className="mono">{citation.contract_version}</dd>
+            <dt>Tenant ID</dt>
+            <dd className="mono break-anywhere">{citation.tenant_id}</dd>
+            <dt>Vendor</dt>
+            <dd>{citation.vendor_name ?? "Not supplied"}</dd>
+            <dt>Section</dt>
+            <dd>{citation.section}</dd>
+            <dt>Clause ID</dt>
+            <dd className="mono">{citation.clause_id}</dd>
+            <dt>Page</dt>
+            <dd className="mono">{citation.page_number}</dd>
+            <dt>Char offsets</dt>
+            <dd className="mono">
+              {citation.char_start}–{citation.char_end}
+            </dd>
+            <dt>Retrieved</dt>
+            <dd>{formatTimestampWithUtc(citation.retrieved_at)}</dd>
+            <dt>Similarity</dt>
+            <dd>
+              <span className="mono">{formatDecimalString(citation.similarity_score)}</span> —
+              ranking, not approval confidence
+            </dd>
+          </dl>
+        </div>
+      </details>
     </li>
   );
 }
@@ -373,7 +409,7 @@ export function EvidencePanel({
     ) : null;
 
   return (
-    <section className="section-card" aria-labelledby="evidence-heading">
+    <section id="evidence-panel" className="section-card" aria-labelledby="evidence-heading">
       <div className="section-heading-row">
         <h2 id="evidence-heading">Evidence</h2>
         <span className="small muted">Untrusted vendor text is always labeled and quarantined</span>

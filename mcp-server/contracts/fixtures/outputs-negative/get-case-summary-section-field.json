@@ -1,0 +1,13 @@
+{
+  "status": "HITL_PAUSED",
+  "currency": "USD",
+  "matched_payable_total": "1050.0000",
+  "line_differences": [],
+  "citation_identifiers": [
+    {
+      "clause_id": "PRICE-1",
+      "section": "Synthetic free-text section must be rejected",
+      "page_number": 4
+    }
+  ]
+}

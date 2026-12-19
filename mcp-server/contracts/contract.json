@@ -1,0 +1,197 @@
+{
+  "contract_version": "1.0.0",
+  "phase": "4-wave-1b",
+  "base_commit": "a55afecfd8c0922ea9543b5f583e0475aa1a0319",
+  "base_note": "V1 published main 19f8998; planning commit e277c0b pins docs/PHASE_4.md and DESIGN.md; source pins baseline backend a55afec.",
+  "source_pin_rule": "SHA-256 is computed over source bytes with CRLF (0x0D 0x0A) replaced by LF (0x0A) only, using git blobs at base_commit for pins and identically normalized working-tree bytes at validation. No other whitespace changes; pins are never auto-updated.",
+  "validation_command": "python mcp-server/contracts/validate_contract.py",
+  "sources": [
+    {
+      "path": "backend/app/api/cases.py",
+      "sha256": "5695e5a9cde1de56bc2e86da2aa4da3ce630b1fae3db2cd42afb3b1ef72fa7a1",
+      "symbols": ["router", "read_cases", "read_case_detail", "read_case_audit", "post_case_decision"]
+    },
+    {
+      "path": "backend/app/api/case_schemas.py",
+      "sha256": "69f60a0ed9eb635e780d41738e07dc6ea93e6d1a4c3a7b918d2bfe3bb5ad024d",
+      "symbols": ["CaseStatus", "TenantInfo", "CapabilitySet", "ApprovalRecordResponse", "CaseSummaryResponse", "LedgerLineResponse", "ContractCitationResponse", "DisputeEmailResponse", "TimelineEventResponse", "CaseListResponse", "CaseDetailResponse", "AuditEventResponse", "IdempotencyRecordResponse", "CaseAuditResponse"]
+    },
+    {
+      "path": "backend/app/api/auth.py",
+      "sha256": "e2d0605e128bbea351c9cbaf3e92a978bd1d682533f850f11e1b90c48b333b03",
+      "symbols": ["_DEMO_SLUGS", "_demo_enabled", "_capabilities", "demo_directory", "demo_token", "me"]
+    },
+    {
+      "path": "backend/app/auth/rbac.py",
+      "sha256": "53e44f5c0d9209dcaf92f4d30128b6675088e597c43504b5138a75f61a314c8c",
+      "symbols": ["Role", "Principal", "get_capabilities", "bearer", "get_current_principal", "require_capability"]
+    },
+    {
+      "path": "backend/app/auth/jwt.py",
+      "sha256": "543104fa9313cfed81e99ef35aa42eacf58478b63eb1809f4379c003259d28b8",
+      "symbols": ["mint_token", "decode_token"]
+    },
+    {
+      "path": "backend/app/services/case_service.py",
+      "sha256": "b8b38c1bb2104a86ce109966fd0edac7129a501ac55bc572721cfe11778c9251",
+      "symbols": ["_summarize_case", "_project_ledger_lines", "list_cases", "get_case_detail", "get_case_audit"]
+    },
+    {
+      "path": "backend/app/services/audit_service.py",
+      "sha256": "bb434b426dea07398414613e78c2e9b35d10a50696e63e88a50bfcdcf45b3b7c",
+      "symbols": ["append_audit_event", "list_audit_events"]
+    },
+    {
+      "path": "backend/app/api/errors.py",
+      "sha256": "c0af514bc39574e04484c05f034c443a837f9a3f3cec18c34def09f92815e7f0",
+      "symbols": ["DomainError", "CorrelationMiddleware", "register_exception_handlers", "get_correlation_id"]
+    },
+    {
+      "path": "backend/app/main.py",
+      "sha256": "659633cedf4e8566166ac3c275c03f074950a160e1460805d99c9ed87e89f7d5",
+      "symbols": ["DemoGateMiddleware", "app", "healthz", "readyz"]
+    },
+    {
+      "path": "backend/alembic/versions/0001_initial_schema_rls.py",
+      "sha256": "c58c28b25676e797fef4567826787823ca8b8954244a5e10155265f688a9821e",
+      "symbols": ["tenants", "upgrade", "get_demo_tenants"]
+    }
+  ],
+  "auth": {
+    "required_role": "auditor",
+    "identity_method": "GET",
+    "identity_path": "/api/v1/auth/me",
+    "identity_response_schema": "schemas/identity-me.response.schema.json",
+    "tenant_binding": "identity.tenant.id must equal configured RECONCILEOS_MCP_TENANT_ID",
+    "required_capabilities": {
+      "list_cases": ["read_evidence"],
+      "get_case_summary": ["read_evidence"],
+      "get_audit_summary": ["read_audit"]
+    },
+    "credential_source": "protected launcher environment RECONCILEOS_MCP_ACCESS_TOKEN; never a tool argument, stdout, error or log field",
+    "launcher_environment": {
+      "RECONCILEOS_API_BASE_URL": "configured backend base URL; not overridable by tool arguments",
+      "RECONCILEOS_MCP_ACCESS_TOKEN": "required short-lived tenant-bound auditor bearer credential from protected launcher",
+      "RECONCILEOS_MCP_TENANT_ID": "required canonical lowercase tenant UUID expected for this process",
+      "RECONCILEOS_MCP_AUDIT_ENABLED": "optional; enabled only when exactly 'true'; absent or any other value keeps get_audit_summary disabled"
+    },
+    "demo_directory_dependency": "GET /api/v1/auth/me is not blocked by demo_mode and does not require demo_session. It calls get_demo_tenants(), pinned to backend/alembic/versions/0001_initial_schema_rls.py SQL: SELECT t.id, t.slug, t.short_code, t.name FROM public.tenants AS t ORDER BY t.slug. Despite its name, that function reads all registered tenants, not only _DEMO_SLUGS. /me returns 404 only when the credential tenant is absent from public.tenants; registered non-demo tenants pass /me. demo_mode only changes run_simulator/run_evals capability locks and gates demo endpoints.",
+    "role_note": "rbac.get_capabilities sets read_audit=true for every role. MCP must require identity.actor.role == 'auditor' independently; read_audit alone never establishes auditor identity.",
+    "audit_case_authorization": "get_audit_summary requires all of: explicit deployment opt-in, verified tenant-bound auditor identity, global capabilities.read_audit === true, and a pre-audit GET /api/v1/cases/{case_id} whose tenant_id equals identity.tenant.id, case_summary.id equals the requested case_id, and allowed_actions.read_audit === true. Missing, mismatched, malformed or false case-specific authorization fails closed with ACCESS_DENIED before any audit GET.",
+    "fail_closed": true
+  },
+  "limits": {
+    "upstream_response_bytes_max": 262144,
+    "timeouts_seconds": {
+      "identity_seconds": 2,
+      "upstream_seconds": 5,
+      "tool_deadline_seconds": 8
+    },
+    "retries": 0,
+    "shared_cache": false,
+    "cancellation": "Propagate cancellation to in-flight identity/upstream request and return CANCELLED; never retry.",
+    "serialization": "UTF-8 JSON; byte bound measured on compact serialization (separators ',', ':')."
+  },
+  "tools": {
+    "list_cases": {
+      "description": "Read a bounded page of tenant cases.",
+      "upstream": {
+        "method": "GET",
+        "path": "/api/v1/cases",
+        "query_allowlist": ["status", "currency", "page", "page_size"]
+      },
+      "input_schema": "schemas/list-cases.input.schema.json",
+      "output_schema": "schemas/list-cases.output.schema.json",
+      "max_output_bytes": 16384,
+      "max_items": 20,
+      "page_size_default": 20,
+      "deadline_seconds": 8,
+      "upstream_timeout_seconds": 5,
+      "mutates": false,
+      "requires_audit_opt_in": false
+    },
+    "get_case_summary": {
+      "description": "Read minimized status, matched payable, line differences and citation identifiers for one tenant case.",
+      "upstream": {
+        "method": "GET",
+        "path": "/api/v1/cases/{case_id}",
+        "query_allowlist": []
+      },
+      "input_schema": "schemas/get-case-summary.input.schema.json",
+      "output_schema": "schemas/get-case-summary.output.schema.json",
+      "max_output_bytes": 32768,
+      "deadline_seconds": 8,
+      "upstream_timeout_seconds": 5,
+      "mutates": false,
+      "requires_audit_opt_in": false
+    },
+    "get_audit_summary": {
+      "description": "Read bounded event kinds and times only; requires RECONCILEOS_MCP_AUDIT_ENABLED=true, global read_audit, and matching case/tenant case-detail allowed_actions.read_audit=true before audit GET.",
+      "upstream": {
+        "method": "GET",
+        "path": "/api/v1/cases/{case_id}/audit",
+        "query_allowlist": []
+      },
+      "input_schema": "schemas/get-audit-summary.input.schema.json",
+      "output_schema": "schemas/get-audit-summary.output.schema.json",
+      "max_output_bytes": 16384,
+      "max_events": 20,
+      "deadline_seconds": 8,
+      "upstream_timeout_seconds": 5,
+      "mutates": false,
+      "requires_audit_opt_in": true,
+      "audit_enabled_default": false
+    }
+  },
+  "errors": {
+    "ACCESS_EXPIRED": "Access expired",
+    "ACCESS_DENIED": "Access denied",
+    "INVALID_ARGUMENTS": "Invalid tool arguments",
+    "CASE_NOT_FOUND": "Case not found",
+    "UPSTREAM_TIMEOUT": "Upstream request timed out",
+    "UPSTREAM_UNAVAILABLE": "Upstream unavailable",
+    "INVALID_UPSTREAM_RESPONSE": "Invalid upstream response",
+    "OUTPUT_LIMIT_EXCEEDED": "Response limit exceeded",
+    "CANCELLED": "Request cancelled"
+  },
+  "error_schema": "schemas/error.schema.json",
+  "forbidden_output_keys": [
+    "access_token",
+    "actor_sub",
+    "after_state",
+    "before_state",
+    "body_text",
+    "capabilities",
+    "contract_title",
+    "description",
+    "detail",
+    "dispute_email",
+    "email",
+    "event_hash",
+    "external_invoice_id",
+    "full_plain_text_redacted",
+    "idempotency_key",
+    "idempotency_records",
+    "interrupt_payload",
+    "llm_proposal",
+    "lock_reasons",
+    "note",
+    "notes",
+    "po_number",
+    "prev_hash",
+    "paused_reason",
+    "quoted_span",
+    "raw",
+    "reason",
+    "request_hash",
+    "response_json",
+    "sanitized_excerpt",
+    "sender",
+    "similarity_score",
+    "subject",
+    "tenant_id",
+    "timeline_events",
+    "token",
+    "vendor_name"
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "error_code": "CASE_NOT_FOUND",
+  "message": "Case not found",
+  "correlation_id": "synth-cid-0001"
+}

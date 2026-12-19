@@ -1,0 +1,22 @@
+{
+  "page": 2,
+  "total": 5,
+  "items": [
+    {
+      "case_id": "11111111-1111-4111-8111-111111111111",
+      "status": "HITL_PAUSED",
+      "currency": "USD",
+      "invoice_total": "1250.0000",
+      "matched_payable_total": "1050.0000",
+      "variance_amount": "200.0000"
+    },
+    {
+      "case_id": "22222222-2222-4222-8222-222222222222",
+      "status": "RESOLVED_SHORT_PAY",
+      "currency": "USD",
+      "invoice_total": "300.0000",
+      "matched_payable_total": "250.0000",
+      "variance_amount": "50.0000"
+    }
+  ]
+}

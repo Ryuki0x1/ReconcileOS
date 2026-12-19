@@ -1,0 +1,28 @@
+{
+  "tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "tenant_short_code": "ACME",
+  "actor_role": "auditor",
+  "case_summary": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "currency": "USD",
+    "matched_payable_total": "1050.0000"
+  },
+  "ledger_lines": [
+    {
+      "line_id": "L-01",
+      "evidence_status": "VARIANCE",
+      "verdict": "PRICE_VARIANCE",
+      "amount_delta": "200.0000",
+      "received_qty_delta": "0.0000",
+      "unit_price_pct_delta": "19.0476",
+      "linked_clause_id": "PRICE-1"
+    }
+  ],
+  "contract_citations": [
+    {
+      "clause_id": "PRICE-1",
+      "section": "3.2 Price Adjustments",
+      "page_number": 4
+    }
+  ]
+}
