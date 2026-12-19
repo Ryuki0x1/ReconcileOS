@@ -429,7 +429,9 @@
   color: var(--text-muted);
 }
 
-.decision-option-selected:has(input:disabled) {
+.decision-option-selected:has(input:disabled),
+.decision-option-selected:has(input:disabled):hover,
+.decision-option-selected:has(input:disabled):active {
   background: var(--shell-surface);
   border-color: var(--shell-control-border);
   box-shadow: inset 3px 0 0 var(--shell-control-border);

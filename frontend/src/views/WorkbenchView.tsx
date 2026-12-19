@@ -361,16 +361,28 @@ export function WorkbenchView({
     const prev = prevDetailRef.current;
 
     if (prev && prev.caseId === currentCaseId) {
-      const originLineId =
-        citationOriginRef.current?.caseId === currentCaseId
-          ? citationOriginRef.current.lineId
-          : null;
-      const trackedLineId = originLineId ?? selectedLineId ?? focusedLedgerLineIdRef.current;
-      if (
-        trackedLineId &&
-        prev.lineIds.has(trackedLineId) &&
-        !currentLineIds.has(trackedLineId)
-      ) {
+      const origin = citationOriginRef.current;
+      const originRemoved = Boolean(
+        origin &&
+          origin.caseId === currentCaseId &&
+          prev.lineIds.has(origin.lineId) &&
+          !currentLineIds.has(origin.lineId),
+      );
+      if (origin && (origin.caseId !== currentCaseId || !currentLineIds.has(origin.lineId))) {
+        citationOriginRef.current = null;
+      }
+
+      const selectedLineRemoved =
+        selectedLineId !== null &&
+        prev.lineIds.has(selectedLineId) &&
+        !currentLineIds.has(selectedLineId);
+      const focusedLedgerLineId = focusedLedgerLineIdRef.current;
+      const focusedLedgerLineRemoved =
+        focusedLedgerLineId !== null &&
+        prev.lineIds.has(focusedLedgerLineId) &&
+        !currentLineIds.has(focusedLedgerLineId);
+
+      if (selectedLineRemoved || focusedLedgerLineRemoved || originRemoved) {
         const active = document.activeElement;
         const evidenceEl = document.getElementById("evidence-panel");
         const focusLost =
@@ -379,24 +391,34 @@ export function WorkbenchView({
           active === document.documentElement ||
           !document.contains(active);
         const wasInEvidence =
+          selectedLineRemoved &&
           focusScopeRef.current === "evidence" &&
           (focusLost || Boolean(evidenceEl?.contains(active)));
         const wasOnRemovedLedgerLine =
+          focusedLedgerLineRemoved &&
           focusScopeRef.current === "ledger" &&
-          focusedLedgerLineIdRef.current === trackedLineId &&
           focusLost;
 
-        if (citationOriginRef.current?.lineId === trackedLineId) {
-          citationOriginRef.current = null;
-        }
-        if (selectedLineId === trackedLineId) {
+        if (selectedLineRemoved) {
           setSelectedLineId(null);
         }
 
-        if (wasInEvidence || wasOnRemovedLedgerLine) {
-          focusLedgerHeadingForRemovedLine(trackedLineId);
+        if (wasOnRemovedLedgerLine && focusedLedgerLineId) {
+          focusLedgerHeadingForRemovedLine(focusedLedgerLineId);
+        } else if (wasInEvidence && selectedLineId) {
+          focusLedgerHeadingForRemovedLine(selectedLineId);
         } else {
-          setLedgerAnnouncement(`Line ${trackedLineId} is no longer available after refresh.`);
+          if (focusedLedgerLineRemoved) {
+            focusedLedgerLineIdRef.current = null;
+          }
+          const removedLineId = focusedLedgerLineRemoved
+            ? focusedLedgerLineId
+            : selectedLineRemoved
+              ? selectedLineId
+              : origin?.lineId ?? null;
+          if (removedLineId) {
+            setLedgerAnnouncement(`Line ${removedLineId} is no longer available after refresh.`);
+          }
         }
       }
     }
