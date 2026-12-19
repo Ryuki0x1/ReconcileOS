@@ -2,6 +2,5 @@
   <path id="layer" d="M6 49Q2 52 6 55L36 70Q40 72 44 70L74 55Q78 52 74 49L40 32Z" fill="#00784a"/>
   <path d="M6 37Q2 40 6 43L36 58Q40 60 44 58L74 43Q78 40 74 37L40 20Z" fill="#89dfb1"/>
   <path d="M6 25Q2 28 6 31L36 46Q40 48 44 46L74 31Q78 28 74 25L44 10Q40 8 36 10Z" fill="#fff3e7" stroke="#d5c6ac"/>
-  <path d="M27 28L42 35" stroke="#efa416" stroke-width="5" stroke-linecap="round"/>
   <text x="92" y="58" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="54" letter-spacing="-3" fill="#fff3e7">Reconcile<tspan fill="#79e7ab">OS</tspan></text>
 </svg>
