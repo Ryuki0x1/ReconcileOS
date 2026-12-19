@@ -1,6 +1,8 @@
 # Phase 4 Wave 1B · Read-only MCP contract
 
-Contract-only package for the optional local stdio MCP server. **No runtime, SDK, dependency or backend changes** are included. Base proposal: `19f8998`; planning base pinned by this lane: `e277c0bfc84765dba82db4af6de301c283490ec2`. Source file SHA-256 pins and symbols live in `contract.json`; `validate_contract.py` re-checks them.
+Contract-only package for the optional local stdio MCP server. **No runtime, SDK, dependency or backend changes** are included. Base proposal: `19f8998`; planning base pinned by this lane: `e277c0bfc84765dba82db4af6de301c283490ec2`. Source file SHA-256 pins and symbols live in `contract.json`, pinned to integrated backend baseline `080613c62b53622dc48ffad1109b9a58d1932ec2`; `validate_contract.py` re-checks them without ever rewriting pins or sources.
+
+Source-pin rule: each SHA-256 is computed over the source file bytes at `080613c62b53622dc48ffad1109b9a58d1932ec2` after replacing CRLF (`0x0D 0x0A`) with LF (`0x0A`) only. Validation applies the same CRLF-to-LF normalization to working-tree bytes, so both Windows CRLF checkouts and LF archives validate; no other whitespace changes are made, and any semantic or other whitespace change fails validation.
 
 Run validation with existing Python stdlib only (no install, no network, no database):
 

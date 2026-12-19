@@ -626,7 +626,8 @@ def main() -> int:
     for source in contract["sources"]:
         path = (ROOT.parent.parent / source["path"]).resolve()
         check(path.is_file(), f"pinned source missing: {source['path']}")
-        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        source_bytes = path.read_bytes().replace(b"\r\n", b"\n")
+        actual = hashlib.sha256(source_bytes).hexdigest()
         if actual != source["sha256"]:
             raise ContractFailure(
                 f"source pin mismatch for {source['path']}: expected {source['sha256']}, got {actual}"
