@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -99,11 +100,20 @@ export function Shell({
   const [pendingIntent, setPendingIntent] = useState<PendingSimIntent | null>(null);
   const [isCompactViewport, setIsCompactViewport] = useState<boolean>(readIsCompactViewport);
   const [demoControlsOpen, setDemoControlsOpen] = useState(false);
+  const [sessionDetailsOpen, setSessionDetailsOpen] = useState(false);
   const simInFlightRef = useRef(false);
   const mountedRef = useRef(true);
+  const stickyBarRef = useRef<HTMLDivElement | null>(null);
   const controlsToggleRef = useRef<HTMLButtonElement | null>(null);
-  const sessionDetailsRef = useRef<HTMLDetailsElement | null>(null);
-  const sessionSummaryRef = useRef<HTMLElement | null>(null);
+  const controlsPanelRef = useRef<HTMLDivElement | null>(null);
+  const tenantSelectRef = useRef<HTMLSelectElement | null>(null);
+  const sessionSummaryRef = useRef<HTMLButtonElement | null>(null);
+  const sessionDetailsPanelRef = useRef<HTMLDivElement | null>(null);
+  const runDetailsRef = useRef<HTMLDetailsElement | null>(null);
+  const runSummaryRef = useRef<HTMLElement | null>(null);
+  const prevCompactRef = useRef<boolean>(isCompactViewport);
+  const demoControlsOpenRef = useRef<boolean>(demoControlsOpen);
+  const pendingFocusRef = useRef<"toggle" | "tenant" | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -112,13 +122,30 @@ export function Shell({
     };
   }, []);
 
+  useLayoutEffect(() => {
+    demoControlsOpenRef.current = demoControlsOpen;
+  }, [demoControlsOpen]);
+
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
       return;
     }
     const media = window.matchMedia(COMPACT_SHELL_QUERY);
     const syncViewport = () => {
-      setIsCompactViewport(media.matches);
+      const nextCompact = media.matches;
+      const wasCompact = prevCompactRef.current;
+      if (nextCompact !== wasCompact) {
+        const active = document.activeElement;
+        if (nextCompact && !demoControlsOpenRef.current) {
+          if (active && controlsPanelRef.current?.contains(active)) {
+            pendingFocusRef.current = "toggle";
+          }
+        } else if (!nextCompact && active === controlsToggleRef.current) {
+          pendingFocusRef.current = "tenant";
+        }
+        prevCompactRef.current = nextCompact;
+        setIsCompactViewport(nextCompact);
+      }
     };
     syncViewport();
     if (typeof media.addEventListener === "function") {
@@ -127,6 +154,55 @@ export function Shell({
     }
     media.addListener(syncViewport);
     return () => media.removeListener(syncViewport);
+  }, []);
+
+  useLayoutEffect(() => {
+    const target = pendingFocusRef.current;
+    if (!target) {
+      return;
+    }
+    if (target === "toggle" && isCompactViewport) {
+      pendingFocusRef.current = null;
+      const button = controlsToggleRef.current;
+      if (button && !button.hidden) {
+        button.focus();
+      }
+    } else if (target === "tenant" && !isCompactViewport) {
+      pendingFocusRef.current = null;
+      const panel = controlsPanelRef.current;
+      const select = tenantSelectRef.current;
+      if (select && panel && !panel.hidden) {
+        select.focus();
+      }
+    }
+  }, [isCompactViewport, demoControlsOpen]);
+
+  useEffect(() => {
+    const node = stickyBarRef.current;
+    if (!node || typeof document === "undefined") {
+      return;
+    }
+    const root = document.documentElement;
+    const updateStickyHeight = () => {
+      const height = Math.ceil(node.getBoundingClientRect().height);
+      if (height > 0) {
+        root.style.setProperty("--shell-sticky-height", `${height + 8}px`);
+      }
+    };
+    updateStickyHeight();
+    if (typeof ResizeObserver === "function") {
+      const observer = new ResizeObserver(updateStickyHeight);
+      observer.observe(node);
+      return () => {
+        observer.disconnect();
+        root.style.removeProperty("--shell-sticky-height");
+      };
+    }
+    window.addEventListener("resize", updateStickyHeight);
+    return () => {
+      window.removeEventListener("resize", updateStickyHeight);
+      root.style.removeProperty("--shell-sticky-height");
+    };
   }, []);
 
   const canRunSimulator = session !== null && session.capabilities.run_simulator === true;
@@ -235,11 +311,25 @@ export function Shell({
     }
   };
 
-  const handleSessionDetailsKeyDown = (event: ReactKeyboardEvent<HTMLDetailsElement>) => {
-    if (event.key === "Escape" && sessionDetailsRef.current?.open) {
+  const handleSessionDetailsKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Escape" || !sessionDetailsOpen) {
+      return;
+    }
+    const target = event.target as Node | null;
+    const inTrigger = target !== null && sessionSummaryRef.current?.contains(target);
+    const inPanel = target !== null && sessionDetailsPanelRef.current?.contains(target);
+    if (inTrigger || inPanel) {
       event.preventDefault();
-      sessionDetailsRef.current.open = false;
+      setSessionDetailsOpen(false);
       sessionSummaryRef.current?.focus();
+    }
+  };
+
+  const handleRunDetailsKeyDown = (event: ReactKeyboardEvent<HTMLDetailsElement>) => {
+    if (event.key === "Escape" && runDetailsRef.current?.open) {
+      event.preventDefault();
+      runDetailsRef.current.open = false;
+      runSummaryRef.current?.focus();
     }
   };
 
@@ -269,6 +359,7 @@ export function Shell({
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
+      <div ref={stickyBarRef} className="shell-sticky-bar">
       <header className="shell-header" role="banner">
         <div className="shell-top-row">
           <div className="brand-block">
@@ -327,6 +418,7 @@ export function Shell({
         </div>
 
         <div
+          ref={controlsPanelRef}
           id="shell-controls-panel"
           className="shell-controls-panel"
           hidden={controlsCollapsed}
@@ -337,6 +429,7 @@ export function Shell({
               <div className="shell-control">
                 <label htmlFor="tenant-select">Tenant</label>
                 <select
+                  ref={tenantSelectRef}
                   id="tenant-select"
                   className="field-input"
                   value={selectedTenantSlug}
@@ -410,94 +503,105 @@ export function Shell({
         </div>
       </header>
 
-      <div className="shell-nav-row">
-        <nav className="primary-nav" aria-label="Primary">
-          {PRIMARY_ROUTES.map((item) => (
-            <a
-              key={item.path}
-              href={item.path}
-              className="nav-link"
-              aria-current={activeRoute === item.path ? "page" : undefined}
-              onClick={(event) => handleNav(event, item.path)}
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
+      <div className="shell-nav-row" onKeyDown={handleSessionDetailsKeyDown}>
+        <div className="shell-nav-main">
+          <nav className="primary-nav" aria-label="Primary">
+            {PRIMARY_ROUTES.map((item) => (
+              <a
+                key={item.path}
+                href={item.path}
+                className="nav-link"
+                aria-current={activeRoute === item.path ? "page" : undefined}
+                onClick={(event) => handleNav(event, item.path)}
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
 
-        <div className="session-context-bar">
-          <span
-            className={`session-context-summary break-anywhere${
-              sessionMatchesSelection ? " session-context-compact-only" : ""
-            }`}
-            aria-live="polite"
-          >
-            <span className="session-context-tenant">
-              <strong>{activeTenantName}</strong>
-              {activeTenantCode ? (
-                <span className="mono context-code"> ({activeTenantCode})</span>
-              ) : null}
+          <div className="session-context-bar">
+            <span
+              className={`session-context-summary break-anywhere${
+                sessionMatchesSelection ? " session-context-compact-only" : ""
+              }`}
+              aria-live="polite"
+            >
+              <span className="session-context-tenant">
+                <strong>{activeTenantName}</strong>
+                {activeTenantCode ? (
+                  <span className="mono context-code"> ({activeTenantCode})</span>
+                ) : null}
+              </span>
+              <span className="session-context-role">{activeRoleLabel}</span>
             </span>
-            <span className="session-context-role">{activeRoleLabel}</span>
-          </span>
 
-          {session && !contextLoading ? (
-            <details
-              ref={sessionDetailsRef}
-              className="shell-details session-details"
-              onKeyDown={handleSessionDetailsKeyDown}
-            >
-              <summary
+            {session && !contextLoading ? (
+              <button
                 ref={sessionSummaryRef}
+                type="button"
                 className="shell-details-summary"
+                aria-expanded={sessionDetailsOpen}
+                aria-controls="session-details-panel"
                 aria-label="Details: session and RLS"
+                onClick={() => setSessionDetailsOpen((open) => !open)}
               >
                 <span className="summary-label-desktop">Session &amp; RLS details</span>
                 <span className="summary-label-compact">Details</span>
-              </summary>
-              <div className="shell-details-body">
-                <dl className="shell-details-grid">
-                  <dt>Tenant</dt>
-                  <dd className="break-anywhere">
-                    {session.tenant.name}{" "}
-                    <span className="mono context-code">({session.tenant.short_code})</span>
-                  </dd>
-                  <dt>Role</dt>
-                  <dd className="break-anywhere">
-                    {formatRoleLabel(session.actor.role)}{" "}
-                    <span className="mono muted">({session.actor.role})</span>
-                  </dd>
-                  <dt>Actor</dt>
-                  <dd className="mono break-anywhere">{session.actor.sub}</dd>
-                  <dt>Session expires</dt>
-                  <dd className="tabular">{formatTimestampWithUtc(session.expires_at)}</dd>
-                  <dt>RLS isolation</dt>
-                  <dd>{evalStatusLabel(rlsStatus)}</dd>
-                  {scorecard ? (
-                    <>
-                      <dt>RLS suite</dt>
-                      <dd className="mono break-anywhere">
-                        {scorecard.rls_verification.suite_revision ?? "not recorded"}
-                      </dd>
-                      <dt>Tested tenants</dt>
-                      <dd className="break-anywhere">
-                        {scorecard.rls_verification.tested_tenants.length > 0
-                          ? scorecard.rls_verification.tested_tenants.join(", ")
-                          : "none"}
-                      </dd>
-                      <dt>Last RLS run</dt>
-                      <dd className="tabular">
-                        {scorecard.rls_verification.last_run_at
-                          ? formatTimestampWithUtc(scorecard.rls_verification.last_run_at)
-                          : "never"}
-                      </dd>
-                    </>
-                  ) : null}
-                </dl>
-              </div>
-            </details>
-          ) : null}
+              </button>
+            ) : null}
+          </div>
         </div>
+
+        {session && !contextLoading ? (
+          <div
+            ref={sessionDetailsPanelRef}
+            id="session-details-panel"
+            className="shell-details-panel"
+            hidden={!sessionDetailsOpen}
+            role="region"
+            aria-label="Session and RLS details"
+          >
+            <dl className="shell-details-grid">
+              <dt>Tenant</dt>
+              <dd className="break-anywhere">
+                {session.tenant.name}{" "}
+                <span className="mono context-code">({session.tenant.short_code})</span>
+              </dd>
+              <dt>Role</dt>
+              <dd className="break-anywhere">
+                {formatRoleLabel(session.actor.role)}{" "}
+                <span className="mono muted">({session.actor.role})</span>
+              </dd>
+              <dt>Actor</dt>
+              <dd className="mono break-anywhere">{session.actor.sub}</dd>
+              <dt>Session expires</dt>
+              <dd className="tabular">{formatTimestampWithUtc(session.expires_at)}</dd>
+              <dt>RLS isolation</dt>
+              <dd>{evalStatusLabel(rlsStatus)}</dd>
+              {scorecard ? (
+                <>
+                  <dt>RLS suite</dt>
+                  <dd className="mono break-anywhere">
+                    {scorecard.rls_verification.suite_revision ?? "not recorded"}
+                  </dd>
+                  <dt>Tested tenants</dt>
+                  <dd className="break-anywhere">
+                    {scorecard.rls_verification.tested_tenants.length > 0
+                      ? scorecard.rls_verification.tested_tenants.join(", ")
+                      : "none"}
+                  </dd>
+                  <dt>Last RLS run</dt>
+                  <dd className="tabular">
+                    {scorecard.rls_verification.last_run_at
+                      ? formatTimestampWithUtc(scorecard.rls_verification.last_run_at)
+                      : "never"}
+                  </dd>
+                </>
+              ) : null}
+            </dl>
+          </div>
+        ) : null}
+      </div>
       </div>
 
       {hasContextStrip ? (
@@ -568,8 +672,14 @@ export function Shell({
                 </span>
               </div>
               <div className="context-sim-actions">
-                <details className="shell-details">
-                  <summary className="shell-details-summary">Run details</summary>
+                <details
+                  ref={runDetailsRef}
+                  className="shell-details run-details"
+                  onKeyDown={handleRunDetailsKeyDown}
+                >
+                  <summary ref={runSummaryRef} className="shell-details-summary">
+                    Run details
+                  </summary>
                   <div className="shell-details-body">
                     <dl className="shell-details-grid">
                       <dt>Run ID</dt>

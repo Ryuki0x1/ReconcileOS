@@ -588,6 +588,10 @@ select.field-input {
   background: var(--bg);
 }
 
+.shell-sticky-bar {
+  min-width: 0;
+}
+
 .shell-header {
   display: flex;
   flex-wrap: wrap;
@@ -779,15 +783,24 @@ select.field-input {
 
 .shell-nav-row {
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  background: var(--shell-surface);
+  border-bottom: 1px solid var(--shell-border);
+  position: relative;
+}
+
+.shell-nav-main {
+  display: flex;
   flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
   min-height: 40px;
   padding: 0 16px;
-  background: var(--shell-surface);
-  border-bottom: 1px solid var(--shell-border);
-  position: relative;
+  min-width: 0;
 }
 
 .primary-nav {
@@ -925,8 +938,12 @@ select.field-input {
 .context-sim-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
+}
+
+.context-sim-row .shell-details-summary {
+  min-height: 36px;
 }
 
 .shell-details {
@@ -963,12 +980,14 @@ select.field-input {
   font-weight: 600;
 }
 
-.shell-details[open] > .shell-details-summary {
+.shell-details[open] > .shell-details-summary,
+.shell-details-summary[aria-expanded="true"] {
   background: var(--shell-surface-raised);
   border-color: var(--brand-mint);
 }
 
-.shell-details[open] > .shell-details-summary::after {
+.shell-details[open] > .shell-details-summary::after,
+.shell-details-summary[aria-expanded="true"]::after {
   content: "−";
 }
 
@@ -976,19 +995,27 @@ select.field-input {
   background: var(--shell-surface-raised);
 }
 
+.shell-details-panel[hidden] {
+  display: none;
+}
+
+.shell-details-panel {
+  padding: 10px 16px;
+  border-top: 1px solid var(--shell-border);
+  background: var(--shell-bg);
+  color: var(--shell-fg);
+}
+
 .shell-details-body {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
-  z-index: 40;
-  min-width: 320px;
-  max-width: min(460px, calc(100vw - 32px));
+  position: static;
+  margin-top: 6px;
+  min-width: min(320px, 100%);
+  max-width: min(460px, 100%);
   padding: 10px 12px;
   border: 1px solid var(--shell-control-border);
   border-radius: var(--radius-sm);
   background: var(--shell-bg);
   color: var(--shell-fg);
-  box-shadow: var(--overlay-shadow);
 }
 
 .shell-details-grid {
@@ -1109,6 +1136,28 @@ select.field-input {
 
   .workspace-column {
     padding: 20px 24px;
+  }
+}
+
+@media (min-width: 1440px) and (min-height: 600px) {
+  html {
+    scroll-padding-top: var(--shell-sticky-height, 124px);
+  }
+
+  .shell-sticky-bar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+
+  .shell-details-panel {
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
+  }
+
+  .shell-details-panel .shell-details-grid {
+    grid-template-columns: repeat(2, minmax(96px, max-content) minmax(0, 1fr));
+    gap: 4px 16px;
   }
 }
 
@@ -1235,10 +1284,20 @@ select.field-input {
   }
 
   .shell-nav-row {
+    gap: 0;
+    padding: 0;
+  }
+
+  .shell-nav-main {
     flex-direction: column;
     align-items: stretch;
     gap: 0;
     padding: 0;
+    min-height: 0;
+  }
+
+  .shell-details-panel {
+    padding: 10px 12px;
   }
 
   .primary-nav {
@@ -1304,33 +1363,13 @@ select.field-input {
     align-items: flex-start;
   }
 
-  .session-details {
-    position: static;
-    width: auto;
-    flex: none;
-  }
-
-  .session-details .shell-details-body {
-    position: absolute;
-    left: 12px;
-    right: 12px;
-    top: calc(100% + 2px);
-    min-width: 0;
-    max-width: none;
-    z-index: 40;
-    box-shadow: var(--overlay-shadow);
-  }
-
   .context-sim-row .shell-details {
     width: 100%;
   }
 
   .context-sim-row .shell-details-body {
-    position: static;
     min-width: 0;
     max-width: none;
-    margin-top: 6px;
-    box-shadow: none;
   }
 
   .shell-details-grid {
