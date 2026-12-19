@@ -676,6 +676,42 @@ def _case_pause_reason(row: dict[str, Any]) -> str | None:
     return reason
 
 
+_UNKNOWN_ERP_TIMELINE_NODES = frozenset({
+    "erp_unknown_outcome",
+    "erp_receipt_payload_mismatch",
+})
+_RECONCILED_ERP_TIMELINE_NODES = frozenset({
+    "erp_receipt_reconciled",
+    "erp_posted",
+})
+
+
+def _escalation_pause_reason(
+    pause_reason: str | None, timeline: list[dict[str, Any]],
+) -> str | None:
+    """Keep explicit unknown ERP outcomes visible on escalated cases until reconciled."""
+    if pause_reason not in ("UNKNOWN_OUTCOME", "RECONCILE_UNKNOWN"):
+        return None
+    latest_unknown_seq = -1
+    latest_reconciled_seq = -1
+    for index, event in enumerate(timeline):
+        if not isinstance(event, dict):
+            continue
+        node_name = str(event.get("node_name") or "").lower()
+        cursor_seq = event.get("cursor_seq")
+        seq = cursor_seq if type(cursor_seq) is int else index + 1
+        if (
+            node_name in _UNKNOWN_ERP_TIMELINE_NODES
+            or event.get("verdict") == "UNKNOWN_OUTCOME"
+        ):
+            latest_unknown_seq = max(latest_unknown_seq, seq)
+        elif node_name in _RECONCILED_ERP_TIMELINE_NODES:
+            latest_reconciled_seq = max(latest_reconciled_seq, seq)
+    if latest_reconciled_seq >= 0 and latest_reconciled_seq >= latest_unknown_seq:
+        return None
+    return pause_reason
+
+
 def _summarize_case(row: dict[str, Any], *, live_policy_version: int) -> dict[str, Any]:
     ledger_json = row.get("ledger_json") or {}
     row_policy = int(row["policy_version"])
@@ -2542,7 +2578,10 @@ async def submit_case_decision(
                 if not await lock_active_case_fence(session, principal.tenant_id, str(case_id), fence_generation):
                     raise DomainError(409, "CASE_FENCE_LOST", "Case decision ownership changed; refresh and reconcile")
                 current = (await session.execute(
-                    select(exception_cases.c.timeline_json).where(
+                    select(
+                        exception_cases.c.timeline_json,
+                        exception_cases.c.pause_reason,
+                    ).where(
                         exception_cases.c.tenant_id == principal.tenant_id,
                         exception_cases.c.id == case_id,
                         exception_cases.c.checkpoint_version == checkpoint_ver,
@@ -2560,6 +2599,9 @@ async def submit_case_decision(
                         },
                     )
                 timeline = list(current.timeline_json or [])
+                escalated_pause_reason = _escalation_pause_reason(
+                    current.pause_reason, timeline,
+                )
                 timeline.append(build_timeline_event(
                     cursor_seq=len(timeline) + 1, node_name="human_escalation",
                     state="completed", duration_ms=0, verdict="ESCALATED",
@@ -2568,8 +2610,9 @@ async def submit_case_decision(
                 await session.execute(
                     update(exception_cases).where(exception_cases.c.id == case_id)
                     .values(
-                        status="ESCALATED", pause_reason=None, checkpoint_version=new_checkpoint,
-                        timeline_json=timeline, sla_deadline_at=None, updated_at=now,
+                        status="ESCALATED", pause_reason=escalated_pause_reason,
+                        checkpoint_version=new_checkpoint, timeline_json=timeline,
+                        sla_deadline_at=None, updated_at=now,
                     )
                 )
                 audit_row = await append_audit_event(
@@ -2587,6 +2630,7 @@ async def submit_case_decision(
                     },
                     after_state={
                         "status": "ESCALATED",
+                        "pause_reason": escalated_pause_reason,
                         "checkpoint_version": new_checkpoint,
                         "escalation_target": request.escalation_target,
                     },
