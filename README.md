@@ -8,20 +8,20 @@
 
 <p align="center">
   <strong>AI proposes. Deterministic policy decides.</strong><br />
-  Autonomous multi-tenant invoice, purchase order, and contract exception resolution engine.
+  Reconcile invoices against purchase orders, delivery records and contract terms.
 </p>
 
 <p align="center">
   <a href="docs/media/reconcileos-promo-22s.mp4">
-    <img alt="ReconcileOS 22-second product walkthrough preview" src="docs/media/reconcileos-promo-preview.gif" width="100%" />
+    <img alt="ReconcileOS 22-second invoice exception explainer" src="docs/media/reconcileos-promo-preview.gif" width="100%" />
   </a>
   <br />
-  <sub><em>22-second product walkthrough preview — click to open the full 1080p 60fps video with audio (<a href="docs/media/reconcileos-promo-22s.mp4"><code>reconcileos-promo-22s.mp4</code></a>).</em></sub>
+  <sub><em>22-second invoice exception explainer — click to open the full 1080p 60fps video with audio (<a href="docs/media/reconcileos-promo-22s.mp4"><code>reconcileos-promo-22s.mp4</code></a>).</em></sub>
 </p>
 
 <p align="center">
   <a href="https://github.com/Ryuki0x1/ReconcileOS/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Ryuki0x1/ReconcileOS/actions/workflows/ci.yml/badge.svg" /></a>
-  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-1D5CFF?style=flat-square&logo=python&logoColor=white" />
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-00643E?style=flat-square&logo=python&logoColor=white" />
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.168-0D1117?style=flat-square&logo=fastapi&logoColor=white" />
   <img alt="PostgreSQL 16 RLS" src="https://img.shields.io/badge/PostgreSQL_16-Forced_RLS-0D1117?style=flat-square&logo=postgresql&logoColor=white" />
   <img alt="LangGraph HITL" src="https://img.shields.io/badge/LangGraph-HITL_%7C_Strict_Msgpack-0D1117?style=flat-square" />
@@ -45,7 +45,7 @@ An advisory LangGraph workflow gathers tenant-scoped hybrid `pgvector` + full-te
 
 | | | |
 | :---: | :---: | :---: |
-| <img alt="Exact Decimal 3-way match and clause provenance" src="docs/media/feature-3way-match.png" /><br />**Exact Decimal 3-Way Match & Clause Provenance** | <img alt="Fail-closed prompt-injection quarantine shield" src="docs/media/feature-injection-shield.png" /><br />**Fail-Closed Prompt-Injection Quarantine** | <img alt="Zero false approvals and multi-tenant guarantees" src="docs/media/feature-guarantees.png" /><br />**Zero False Approvals & Multi-Tenant Guarantees** |
+| <img alt="Exact Decimal 3-way match and clause provenance" src="docs/media/feature-3way-match.png" /><br />**Three-Way Match & Contract Evidence** | <img alt="Fail-closed prompt-injection quarantine shield" src="docs/media/feature-injection-shield.png" /><br />**Prompt Injection Quarantine** | <img alt="Sixteen evaluation cases" src="docs/media/feature-guarantees.png" /><br />**16 Golden Evaluation Cases** |
 
 <details>
 <summary><strong>Live Workbench UI screenshots (Golden Eval Gate &amp; Tenant Policy Guardrails)</strong></summary>
