@@ -36,7 +36,7 @@ mcp-server\.venv\Scripts\python.exe -m pip install -r mcp-server\requirements-de
 # Read-only contract validation (stdlib only, no dependencies)
 python mcp-server/contracts/validate_contract.py
 
-# Package tests (58 pinned contract scenarios + mocked HTTP, security and real SDK tests)
+# Package tests (60 pinned contract scenarios + mocked HTTP, security and real SDK tests)
 mcp-server\.venv\Scripts\python.exe -m pytest -c mcp-server/pyproject.toml mcp-server/tests -v
 
 # Lint and strict types
@@ -48,7 +48,7 @@ Standalone stdio launch from the repository checkout (no editable install requir
 
 ```powershell
 $env:PYTHONPATH = "mcp-server/src"
-# Set the four RECONCILEOS_* variables from a protected launcher first (see below).
+# Set the three required RECONCILEOS_* variables from a protected launcher first (see below).
 mcp-server\.venv\Scripts\python.exe -m reconcileos_mcp
 ```
 
@@ -88,7 +88,7 @@ Additional transport and safety controls:
 
 `mcp-server/tests/` contains:
 
-- All **58 pinned fixture scenarios** from `contracts/fixtures/scenarios.json` executed by the real runtime against synthetic `httpx2.MockTransport` HTTP responses: allowed list/summary/audit across Acme, Northstar and registered non-demo Globex tenants; both tenant denials (identity/tenant mismatch `ACCESS_DENIED` and cross-tenant RLS miss `CASE_NOT_FOUND`); analyst/finance/tenant-admin denials; absent/expired/mismatched identity; omitted free-text and citation-section sentinel non-leakage; raw audit redaction; timeout/transport/5xx mappings; missing fields and oversize bodies; 262144-byte audit preflight boundary allowed and 262145-byte preflight rejected `OUTPUT_LIMIT_EXCEEDED` before tenant checks or audit GET; audit opt-out and case-specific preflight denials; malformed IDs/extra args/pagination; unknown write tools and generic proxy rejection; pre-call cancellation.
+- All **60 pinned fixture scenarios** from `contracts/fixtures/scenarios.json` executed by the real runtime against synthetic `httpx2.MockTransport` HTTP responses: allowed list/summary/audit across Acme, Northstar and registered non-demo Globex tenants; both tenant denials (identity/tenant mismatch `ACCESS_DENIED` and cross-tenant RLS miss `CASE_NOT_FOUND`); analyst/finance/tenant-admin denials; absent/expired/mismatched identity; omitted free-text and citation-section sentinel non-leakage; raw audit redaction; timeout/transport/5xx mappings; missing fields and oversize bodies; 262144-byte audit preflight boundary allowed and 262145-byte preflight rejected `OUTPUT_LIMIT_EXCEEDED` before tenant checks or audit GET; audit opt-out and case-specific preflight denials; malformed IDs/extra args/pagination; unknown write tools and generic proxy rejection; pre-call cancellation.
 - **Real SDK in-process tests** using `mcp.Client(server)` for initialize/list/call, exact schema/annotation exposure, allowed/denied tool calls, redaction and error payloads.
 - **Standalone stdio test** launching `python -m reconcileos_mcp` through the SDK stdio client against a synthetic loopback HTTP server with fixtures only (verifies stdout protocol purity).
 - **Opt-in live local regression** (`tests/test_live_pg_fastapi.py`, skipped by default) exercising the real SDK stdio client against the existing FastAPI app on loopback with disposable PostgreSQL 16 forced RLS. See the dedicated section below.
@@ -107,7 +107,7 @@ Default tests use only synthetic fixtures and tokens; no live credentials, datab
    - Second-tenant isolation: the Acme auditor gets `CASE_NOT_FOUND`/HTTP 404 for the Northstar case and audit, and `list_cases` never returns the second tenant's case.
    - Audit is disabled when `RECONCILEOS_MCP_AUDIT_ENABLED` is absent (`ACCESS_DENIED`).
    - With `RECONCILEOS_MCP_AUDIT_ENABLED=true`, `get_audit_summary` is expected to return only first-20 event kinds/times with `truncated=true` and no raw reasons, states, actors, hashes, idempotency or posting sentinels (while the raw FastAPI audit endpoint is checked to contain those sentinels).
-   - The existing FastAPI rejects valid `APPROVE_POST` and `ESCALATE` mutation requests with the same auditor credential as `403 CAPABILITY_DENIED`, and the case detail, audit response and PostgreSQL tenant-A case/audit/idempotency snapshot are byte-for-byte unchanged (zero side effects).
+   - The existing FastAPI rejects valid `APPROVE_POST` and `ESCALATE` mutation requests with the same auditor credential as `403 CAPABILITY_DENIED`, and the case detail, audit response and PostgreSQL tenant-A case/audit/idempotency snapshot compare equal before and after (zero side effects).
 4. Stops its backend subprocess and removes only its own container in teardown.
 
 Requirements: local Docker with `pgvector/pgvector:1.0.0-pg16` already present, the MCP test environment (`.venv`), and a Python interpreter with backend dependencies (FastAPI, SQLAlchemy, psycopg, Alembic, uvicorn, LangGraph) supplied through `RECONCILEOS_MCP_LIVE_BACKEND_PYTHON`. The test points that interpreter at this checkout's `backend/` and `legacy_erp/` automatically. Example (PowerShell):
@@ -126,5 +126,5 @@ On Windows the test wraps the backend subprocesses to select `WindowsSelectorEve
 - Live local FastAPI + PostgreSQL forced-RLS end-to-end run and backend mutation-denial exercise are opt-in only (`test_live_pg_fastapi.py`) and are not part of the default suite. The MCP audit projection accepts FastAPI's `"YYYY-MM-DD HH:MM:SS+00:00"` `created_at` form (space separator from `str(datetime)`) and emits the pinned strict ISO `T` contract without changing backend, schema, policy or pins. Backend RBAC remains authoritative and unchanged.
 - The live regression was exercised on Windows only in this lane; Linux CI execution is not yet recorded. Network/TLS transport, remote hosting and real local API testing beyond the opt-in test remain deferred; contract README defers network/TLS transport under forced RLS.
 - Remote transport, OAuth audience/consent, credential issuance/rotation, multi-user hosting and production monitoring are out of scope. Deployment is one stdio process per authorized user with a dedicated short-lived tenant-bound auditor credential from a protected launcher.
-- Audit summary returns only the first 20 event kinds/times with `truncated=true` and has no pagination; `list_cases` intentionally caps `page_size` at 20 and omits variance/SLA/sort filters.
+- Audit summary returns only the first 20 event kinds/times and sets `truncated=true` when additional events are omitted. It has no pagination; `list_cases` intentionally caps `page_size` at 20 and omits variance/SLA/sort filters.
 - The base URL is restricted to loopback hosts; the lockfiles were generated on Windows/Python 3.15.2 (Windows-only dependencies are marked) and should be re-verified on Linux CI before use there.
