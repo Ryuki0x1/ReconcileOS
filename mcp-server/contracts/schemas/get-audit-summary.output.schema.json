@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reconcileos.local/mcp/contracts/schemas/get-audit-summary.output.schema.json",
+  "title": "get_audit_summary minimized output",
+  "description": "Bounded event kinds and times only. Raw audit records, reasons, state payloads, hashes, actor identifiers, idempotency records, request hashes and idempotency keys are excluded. First 20 events in backend seq order with truncated=true when more exist. At most 16384 UTF-8 bytes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["events", "truncated"],
+  "properties": {
+    "events": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event_kind", "occurred_at"],
+        "properties": {
+          "event_kind": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+          },
+          "occurred_at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,9})?(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+          }
+        }
+      }
+    },
+    "truncated": { "type": "boolean" }
+  }
+}

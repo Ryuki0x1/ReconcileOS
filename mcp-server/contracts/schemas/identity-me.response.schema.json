@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reconcileos.local/mcp/contracts/schemas/identity-me.response.schema.json",
+  "title": "Pinned GET /api/v1/auth/me response",
+  "description": "Exact shape returned by backend/app/api/auth.py::me. MCP verifies this response before every tool call. Role must additionally be 'auditor'; capability read_audit does not establish auditor identity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["actor", "tenant", "capabilities", "lock_reasons"],
+  "properties": {
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sub", "role"],
+      "properties": {
+        "sub": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "role": {
+          "type": "string",
+          "enum": ["analyst", "finance_approver", "tenant_admin", "auditor"]
+        }
+      }
+    },
+    "tenant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "slug", "short_code", "name"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "short_code": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "read_evidence",
+        "read_audit",
+        "escalate",
+        "approve_post",
+        "short_pay",
+        "request_credit_memo",
+        "edit_tenant_policy",
+        "reveal_redacted_span",
+        "run_simulator",
+        "run_evals",
+        "read_scorecard"
+      ],
+      "properties": {
+        "read_evidence": { "type": "boolean" },
+        "read_audit": { "type": "boolean" },
+        "escalate": { "type": "boolean" },
+        "approve_post": { "type": "boolean" },
+        "short_pay": { "type": "boolean" },
+        "request_credit_memo": { "type": "boolean" },
+        "edit_tenant_policy": { "type": "boolean" },
+        "reveal_redacted_span": { "type": "boolean" },
+        "run_simulator": { "type": "boolean" },
+        "run_evals": { "type": "boolean" },
+        "read_scorecard": { "type": "boolean" }
+      }
+    },
+    "lock_reasons": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "escalate": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "approve_post": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "short_pay": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "request_credit_memo": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "edit_tenant_policy": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "run_simulator": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "run_evals": { "type": "string", "minLength": 1, "maxLength": 200 }
+      }
+    }
+  }
+}

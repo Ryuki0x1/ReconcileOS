@@ -1,0 +1,27 @@
+{
+  "actor": {
+    "sub": "svc:mcp-auditor:acme-synthetic",
+    "role": "auditor"
+  },
+  "tenant": {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "slug": "acme-industrial",
+    "name": "Acme Industrial (Synthetic)"
+  },
+  "capabilities": {
+    "read_evidence": true,
+    "read_audit": true,
+    "escalate": false,
+    "approve_post": false,
+    "short_pay": false,
+    "request_credit_memo": false,
+    "edit_tenant_policy": false,
+    "reveal_redacted_span": true,
+    "run_simulator": false,
+    "run_evals": false,
+    "read_scorecard": true
+  },
+  "lock_reasons": {
+    "escalate": "Read-only auditor cannot mutate"
+  }
+}

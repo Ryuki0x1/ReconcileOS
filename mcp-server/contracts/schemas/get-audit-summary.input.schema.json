@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reconcileos.local/mcp/contracts/schemas/get-audit-summary.input.schema.json",
+  "title": "get_audit_summary input",
+  "description": "Maps to GET /api/v1/cases/{case_id}/audit. Disabled by default; requires deployment opt-in RECONCILEOS_MCP_AUDIT_ENABLED=true and verified auditor identity with capabilities.read_audit=true.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["case_id"],
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "page": 1,
+  "total": 1,
+  "items": [
+    {
+      "case_id": "33333333-3333-4333-8333-333333333333",
+      "status": "ESCALATED",
+      "currency": "EUR",
+      "invoice_total": "900.0000",
+      "matched_payable_total": null,
+      "variance_amount": "900.0000"
+    }
+  ]
+}

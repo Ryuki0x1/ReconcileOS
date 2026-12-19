@@ -1,0 +1,5 @@
+{
+  "error_code": "UPSTREAM_TIMEOUT",
+  "message": "Upstream request timed out",
+  "correlation_id": "synth-cid-0001"
+}

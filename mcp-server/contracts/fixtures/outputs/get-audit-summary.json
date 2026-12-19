@@ -1,0 +1,13 @@
+{
+  "events": [
+    {
+      "event_kind": "HUMAN_DECISION",
+      "occurred_at": "2026-12-20T10:00:00+00:00"
+    },
+    {
+      "event_kind": "POLICY_BLOCKED",
+      "occurred_at": "2026-12-20T10:00:05+00:00"
+    }
+  ],
+  "truncated": false
+}

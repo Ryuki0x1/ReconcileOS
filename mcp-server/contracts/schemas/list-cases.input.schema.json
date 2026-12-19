@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reconcileos.local/mcp/contracts/schemas/list-cases.input.schema.json",
+  "title": "list_cases input",
+  "description": "Maps only to GET /api/v1/cases query parameters status[], currency, page and page_size. No tenant, role or authority selector is accepted. Contract page_size ceiling is 20 (backend permits 50) to bound output.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 7,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "HITL_PAUSED",
+          "AUTO_APPROVED",
+          "APPROVED_POSTED",
+          "POLICY_BLOCKED",
+          "ESCALATED",
+          "RESOLVED_SHORT_PAY",
+          "RESOLVED_CREDIT_MEMO"
+        ]
+      }
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "page": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+    },
+    "page_size": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20
+    }
+  }
+}

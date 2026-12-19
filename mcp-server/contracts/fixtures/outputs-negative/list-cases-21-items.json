@@ -1,0 +1,174 @@
+{
+  "page": 1,
+  "total": 21,
+  "items": [
+    {
+      "case_id": "99999999-9999-4999-8999-000000000001",
+      "status": "HITL_PAUSED",
+      "currency": "USD",
+      "invoice_total": "101.0000",
+      "matched_payable_total": "91.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000002",
+      "status": "RESOLVED_SHORT_PAY",
+      "currency": "USD",
+      "invoice_total": "102.0000",
+      "matched_payable_total": "92.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000003",
+      "status": "HITL_PAUSED",
+      "currency": "USD",
+      "invoice_total": "103.0000",
+      "matched_payable_total": "93.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000004",
+      "status": "RESOLVED_SHORT_PAY",
+      "currency": "USD",
+      "invoice_total": "104.0000",
+      "matched_payable_total": "94.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000005",
+      "status": "HITL_PAUSED",
+      "currency": "USD",
+      "invoice_total": "105.0000",
+      "matched_payable_total": "95.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000006",
+      "status": "RESOLVED_SHORT_PAY",
+      "currency": "USD",
+      "invoice_total": "106.0000",
+      "matched_payable_total": "96.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000007",
+      "status": "HITL_PAUSED",
+      "currency": "USD",
+      "invoice_total": "107.0000",
+      "matched_payable_total": "97.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000008",
+      "status": "RESOLVED_SHORT_PAY",
+      "currency": "USD",
+      "invoice_total": "108.0000",
+      "matched_payable_total": "98.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000009",
+      "status": "HITL_PAUSED",
+      "currency": "USD",
+      "invoice_total": "109.0000",
+      "matched_payable_total": "99.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000010",
+      "status": "RESOLVED_SHORT_PAY",
+      "currency": "USD",
+      "invoice_total": "110.0000",
+      "matched_payable_total": "100.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000011",
+      "status": "HITL_PAUSED",
+      "currency": "USD",
+      "invoice_total": "111.0000",
+      "matched_payable_total": "101.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000012",
+      "status": "RESOLVED_SHORT_PAY",
+      "currency": "USD",
+      "invoice_total": "112.0000",
+      "matched_payable_total": "102.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000013",
+      "status": "HITL_PAUSED",
+      "currency": "USD",
+      "invoice_total": "113.0000",
+      "matched_payable_total": "103.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000014",
+      "status": "RESOLVED_SHORT_PAY",
+      "currency": "USD",
+      "invoice_total": "114.0000",
+      "matched_payable_total": "104.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000015",
+      "status": "HITL_PAUSED",
+      "currency": "USD",
+      "invoice_total": "115.0000",
+      "matched_payable_total": "105.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000016",
+      "status": "RESOLVED_SHORT_PAY",
+      "currency": "USD",
+      "invoice_total": "116.0000",
+      "matched_payable_total": "106.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000017",
+      "status": "HITL_PAUSED",
+      "currency": "USD",
+      "invoice_total": "117.0000",
+      "matched_payable_total": "107.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000018",
+      "status": "RESOLVED_SHORT_PAY",
+      "currency": "USD",
+      "invoice_total": "118.0000",
+      "matched_payable_total": "108.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000019",
+      "status": "HITL_PAUSED",
+      "currency": "USD",
+      "invoice_total": "119.0000",
+      "matched_payable_total": "109.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000020",
+      "status": "RESOLVED_SHORT_PAY",
+      "currency": "USD",
+      "invoice_total": "120.0000",
+      "matched_payable_total": "110.0000",
+      "variance_amount": "10.0000"
+    },
+    {
+      "case_id": "99999999-9999-4999-8999-000000000021",
+      "status": "HITL_PAUSED",
+      "currency": "USD",
+      "invoice_total": "121.0000",
+      "matched_payable_total": "111.0000",
+      "variance_amount": "10.0000"
+    }
+  ]
+}

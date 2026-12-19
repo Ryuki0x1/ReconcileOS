@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reconcileos.local/mcp/contracts/schemas/error.schema.json",
+  "title": "Safe typed MCP tool error",
+  "description": "Only these fields may cross the MCP boundary. No raw upstream body, token, arguments echo, stack trace or detail field is allowed. The message is fixed per error_code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["error_code", "message", "correlation_id"],
+  "properties": {
+    "error_code": {
+      "type": "string",
+      "enum": [
+        "ACCESS_EXPIRED",
+        "ACCESS_DENIED",
+        "INVALID_ARGUMENTS",
+        "CASE_NOT_FOUND",
+        "UPSTREAM_TIMEOUT",
+        "UPSTREAM_UNAVAILABLE",
+        "INVALID_UPSTREAM_RESPONSE",
+        "OUTPUT_LIMIT_EXCEEDED",
+        "CANCELLED"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "enum": [
+        "Access expired",
+        "Access denied",
+        "Invalid tool arguments",
+        "Case not found",
+        "Upstream request timed out",
+        "Upstream unavailable",
+        "Invalid upstream response",
+        "Response limit exceeded",
+        "Request cancelled"
+      ]
+    },
+    "correlation_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,128}$"
+    }
+  }
+}

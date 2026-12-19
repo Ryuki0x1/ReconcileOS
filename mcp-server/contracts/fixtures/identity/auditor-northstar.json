@@ -1,0 +1,34 @@
+{
+  "actor": {
+    "sub": "svc:mcp-auditor:northstar-synthetic",
+    "role": "auditor"
+  },
+  "tenant": {
+    "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "slug": "northstar-medtech",
+    "short_code": "NSTAR",
+    "name": "Northstar MedTech (Synthetic)"
+  },
+  "capabilities": {
+    "read_evidence": true,
+    "read_audit": true,
+    "escalate": false,
+    "approve_post": false,
+    "short_pay": false,
+    "request_credit_memo": false,
+    "edit_tenant_policy": false,
+    "reveal_redacted_span": true,
+    "run_simulator": false,
+    "run_evals": false,
+    "read_scorecard": true
+  },
+  "lock_reasons": {
+    "escalate": "Read-only auditor cannot mutate",
+    "approve_post": "Requires role: finance_approver",
+    "short_pay": "Requires role: finance_approver",
+    "request_credit_memo": "Requires role: finance_approver",
+    "edit_tenant_policy": "Requires role: tenant_admin",
+    "run_simulator": "Demo mode is disabled",
+    "run_evals": "Demo mode is disabled"
+  }
+}

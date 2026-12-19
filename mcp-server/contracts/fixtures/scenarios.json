@@ -1,0 +1,502 @@
+[
+  {
+    "id": "allowed-list-cases-page2",
+    "description": "Acme auditor lists filtered page 2; output is minimized to page, total and case IDs/statuses/currency amounts as decimal strings.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/list-cases-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "audit_enabled": false,
+    "upstream": {"http_status": 200, "body_fixture": "fixtures/upstream/cases-list-acme.json"},
+    "expected": {
+      "outcome": "allowed",
+      "output_fixture": "fixtures/outputs/list-cases.json",
+      "assert_upstream_contains": ["vendor_name", "external_invoice_id", "capabilities", "approvals_received"]
+    }
+  },
+  {
+    "id": "allowed-list-cases-northstar",
+    "description": "Second tenant succeeds only when its own auditor identity and tenant binding match.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/list-cases-empty-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-northstar.json"},
+    "audit_enabled": false,
+    "upstream": {"http_status": 200, "body_fixture": "fixtures/upstream/cases-list-northstar.json"},
+    "expected": {
+      "outcome": "allowed",
+      "output_fixture": "fixtures/outputs/list-cases-northstar.json",
+      "assert_upstream_contains": ["vendor_name", "tenant_id"]
+    }
+  },
+  {
+    "id": "allowed-get-case-summary",
+    "description": "Acme auditor reads minimized case summary; emails, quoted clause text, descriptions, timeline notes and authority fields are dropped.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/get-case-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "audit_enabled": false,
+    "upstream": {"http_status": 200, "body_fixture": "fixtures/upstream/case-detail-acme.json"},
+    "expected": {
+      "outcome": "allowed",
+      "output_fixture": "fixtures/outputs/get-case-summary.json",
+      "assert_upstream_contains": ["dispute_email", "quoted_span", "timeline_events", "description", "llm_proposal"]
+    }
+  },
+  {
+    "id": "allowed-get-audit-summary-opt-in",
+    "description": "Explicitly opted-in auditor reads bounded event kinds/times only; raw audit and idempotency records are dropped.",
+    "tool": "get_audit_summary",
+    "arguments_fixture": "fixtures/inputs/get-audit-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "audit_enabled": true,
+    "upstream": {"http_status": 200, "body_fixture": "fixtures/upstream/case-audit-acme.json"},
+    "expected": {
+      "outcome": "allowed",
+      "output_fixture": "fixtures/outputs/get-audit-summary.json",
+      "assert_upstream_contains": ["before_state", "after_state", "reason", "idempotency_key", "request_hash", "response_json", "event_hash"]
+    }
+  },
+  {
+    "id": "allowed-get-audit-summary-truncated",
+    "description": "Opted-in auditor receives first 20 events and truncated=true when backend has 23 events.",
+    "tool": "get_audit_summary",
+    "arguments_fixture": "fixtures/inputs/get-audit-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "audit_enabled": true,
+    "upstream": {"http_status": 200, "body_fixture": "fixtures/upstream/case-audit-acme-23-events.json"},
+    "expected": {
+      "outcome": "allowed",
+      "output_fixture": "fixtures/outputs/get-audit-summary-truncated.json",
+      "assert_upstream_contains": ["reason", "event_hash", "idempotency_key", "request_hash"]
+    }
+  },
+  {
+    "id": "denied-absent-credential",
+    "description": "No launcher credential fails closed before backend access.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/list-cases-empty-valid.json",
+    "credential_state": "missing",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": null,
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "ACCESS_DENIED", "error_fixture": "fixtures/outputs/error-access-denied.json"}
+  },
+  {
+    "id": "denied-expired-credential",
+    "description": "Expired launcher credential maps to safe typed ACCESS_EXPIRED.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/get-case-summary-valid.json",
+    "credential_state": "expired",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": null,
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "ACCESS_EXPIRED", "error_fixture": "fixtures/outputs/error-access-expired.json"}
+  },
+  {
+    "id": "denied-identity-401",
+    "description": "Backend /auth/me 401 maps to ACCESS_EXPIRED without tool access.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/get-case-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 401, "body_fixture": null},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "ACCESS_EXPIRED", "error_fixture": "fixtures/outputs/error-access-expired.json"}
+  },
+  {
+    "id": "denied-identity-404-directory-dependency",
+    "description": "Backend /auth/me 404 (tenant absent from get_demo_tenants directory) fails closed as ACCESS_DENIED.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/get-case-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 404, "body_fixture": null},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "ACCESS_DENIED", "error_fixture": "fixtures/outputs/error-access-denied.json"}
+  },
+  {
+    "id": "denied-tenant-mismatch",
+    "description": "Configured launcher tenant differs from verified /auth/me tenant.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/get-case-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-northstar.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "ACCESS_DENIED", "error_fixture": "fixtures/outputs/error-access-denied.json"}
+  },
+  {
+    "id": "denied-identity-missing-tenant-field",
+    "description": "Malformed /auth/me response missing tenant.short_code fails closed as ACCESS_DENIED.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/get-case-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-missing-tenant.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "ACCESS_DENIED"}
+  },
+  {
+    "id": "denied-non-auditor-analyst",
+    "description": "Analyst has read_audit=true in rbac.py but is not an auditor; denied.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/list-cases-empty-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/analyst-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "ACCESS_DENIED", "error_fixture": "fixtures/outputs/error-access-denied.json"}
+  },
+  {
+    "id": "denied-non-auditor-finance",
+    "description": "Finance approver is not an auditor; denied.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/list-cases-empty-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/finance-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "ACCESS_DENIED"}
+  },
+  {
+    "id": "denied-non-auditor-tenant-admin",
+    "description": "Tenant admin is not an auditor; denied.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/list-cases-empty-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/tenant-admin-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "ACCESS_DENIED"}
+  },
+  {
+    "id": "denied-audit-opt-out-default",
+    "description": "Audit summary is disabled by default when audit_enabled is omitted (treated as false).",
+    "tool": "get_audit_summary",
+    "arguments_fixture": "fixtures/inputs/get-audit-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "ACCESS_DENIED"}
+  },
+  {
+    "id": "denied-audit-read-audit-false",
+    "description": "Auditor identity without read_audit capability is denied even when deployment opt-in is true.",
+    "tool": "get_audit_summary",
+    "arguments_fixture": "fixtures/inputs/get-audit-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-no-read-audit.json"},
+    "audit_enabled": true,
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "ACCESS_DENIED"}
+  },
+  {
+    "id": "denied-summary-read-evidence-false",
+    "description": "Case summary denied when verified identity lacks read_evidence.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/get-case-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-no-read-evidence.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "ACCESS_DENIED"}
+  },
+  {
+    "id": "denied-malformed-case-id",
+    "description": "Malformed UUID rejected before upstream call.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/malformed-case-id.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-unexpected-argument-tenant",
+    "description": "Client-selected tenant_id rejected by strict input schema.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/unexpected-argument-tenant.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-unexpected-argument-role",
+    "description": "Client-selected role rejected by strict input schema.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/unexpected-argument-role.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-unexpected-argument-action",
+    "description": "Approval decision argument rejected; no mutation surface exists.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/unexpected-argument-action.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-unexpected-argument-tenant-list",
+    "description": "Client-selected tenant_id rejected on list_cases.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/unexpected-argument-tenant-list.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-pagination-page-too-large",
+    "description": "page=201 exceeds backend and contract limit 200.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/pagination-page-too-large.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-pagination-page-zero",
+    "description": "page=0 rejected.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/pagination-page-zero.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-pagination-page-size-too-large",
+    "description": "page_size=21 exceeds contract ceiling 20.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/pagination-page-size-too-large.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-pagination-page-size-backend-max",
+    "description": "page_size=50 is accepted by backend cases.py but rejected by stricter contract ceiling 20.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/pagination-page-size-backend-max.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-pagination-non-integer",
+    "description": "String page rejected as non-integer.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/pagination-non-integer.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-pagination-boolean",
+    "description": "Boolean page rejected as non-integer.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/pagination-boolean.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-invalid-status",
+    "description": "Non-CaseStatus value INGESTING rejected.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/invalid-status.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-invalid-status-duplicate",
+    "description": "Duplicate status filter values rejected.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/invalid-status-duplicate.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-invalid-currency",
+    "description": "Lowercase currency rejected by ^[A-Z]{3}$ pattern.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/invalid-currency.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-missing-case-id",
+    "description": "Missing required case_id rejected.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/missing-case-id.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-args-not-object",
+    "description": "Non-object JSON arguments rejected.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/args-array.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-unknown-write-tool",
+    "description": "Approval tool is not exposed; unknown tool name rejects with INVALID_ARGUMENTS and never reaches backend.",
+    "tool": "approve_case",
+    "arguments_fixture": "fixtures/inputs/write-action-args.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-generic-http-proxy",
+    "description": "Generic HTTP proxy tool is not exposed; unknown tool name rejects with INVALID_ARGUMENTS.",
+    "tool": "http_get",
+    "arguments_fixture": "fixtures/inputs/proxy-args.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "INVALID_ARGUMENTS"}
+  },
+  {
+    "id": "denied-cross-tenant-case-404",
+    "description": "Northstar auditor requests an Acme case id; backend RLS returns 404, mapped to CASE_NOT_FOUND.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/get-case-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-northstar.json"},
+    "upstream": {"http_status": 404, "body_fixture": null},
+    "expected": {"outcome": "denied", "error_code": "CASE_NOT_FOUND", "error_fixture": "fixtures/outputs/error-case-not-found.json"}
+  },
+  {
+    "id": "denied-upstream-timeout",
+    "description": "Upstream deadline exceeded maps to UPSTREAM_TIMEOUT; no retry.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/get-case-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": {"http_status": 200, "body_fixture": "fixtures/upstream/case-detail-acme.json", "timed_out": true},
+    "expected": {"outcome": "denied", "error_code": "UPSTREAM_TIMEOUT", "error_fixture": "fixtures/outputs/error-upstream-timeout.json"}
+  },
+  {
+    "id": "denied-upstream-unavailable-503",
+    "description": "Upstream 503 maps to UPSTREAM_UNAVAILABLE.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/get-case-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": {"http_status": 503, "body_fixture": null},
+    "expected": {"outcome": "denied", "error_code": "UPSTREAM_UNAVAILABLE"}
+  },
+  {
+    "id": "denied-upstream-401-between-calls",
+    "description": "Credential expires between identity check and case GET; upstream 401 maps to ACCESS_EXPIRED.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/get-case-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": {"http_status": 401, "body_fixture": null},
+    "expected": {"outcome": "denied", "error_code": "ACCESS_EXPIRED"}
+  },
+  {
+    "id": "denied-upstream-missing-field",
+    "description": "Upstream case detail missing required consumed field case_summary.status fails closed as INVALID_UPSTREAM_RESPONSE.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/get-case-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": {"http_status": 200, "body_fixture": "fixtures/upstream/case-detail-missing-status.json"},
+    "expected": {"outcome": "denied", "error_code": "INVALID_UPSTREAM_RESPONSE"}
+  },
+  {
+    "id": "denied-upstream-oversize-body",
+    "description": "Upstream response exceeding 262144-byte read cap maps to OUTPUT_LIMIT_EXCEEDED.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/get-case-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": {"http_status": 200, "body_fixture": "fixtures/upstream/case-detail-acme.json", "response_bytes": 262145},
+    "expected": {"outcome": "denied", "error_code": "OUTPUT_LIMIT_EXCEEDED"}
+  },
+  {
+    "id": "denied-list-cases-oversize-items",
+    "description": "Upstream returns 21 items for page_size=20; bounded output fails closed as INVALID_UPSTREAM_RESPONSE.",
+    "tool": "list_cases",
+    "arguments_fixture": "fixtures/inputs/list-cases-page-size-20.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "upstream": {"http_status": 200, "body_fixture": "fixtures/upstream/cases-list-acme-21-items.json"},
+    "expected": {"outcome": "denied", "error_code": "INVALID_UPSTREAM_RESPONSE"}
+  },
+  {
+    "id": "denied-cancelled",
+    "description": "Caller cancellation returns CANCELLED and makes no upstream case call.",
+    "tool": "get_case_summary",
+    "arguments_fixture": "fixtures/inputs/get-case-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "cancelled": true,
+    "upstream": null,
+    "expected": {"outcome": "denied", "error_code": "CANCELLED"}
+  }
+]

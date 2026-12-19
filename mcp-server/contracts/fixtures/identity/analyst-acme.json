@@ -1,0 +1,33 @@
+{
+  "actor": {
+    "sub": "demo:analyst:synthetic",
+    "role": "analyst"
+  },
+  "tenant": {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "slug": "acme-industrial",
+    "short_code": "ACME",
+    "name": "Acme Industrial (Synthetic)"
+  },
+  "capabilities": {
+    "read_evidence": true,
+    "read_audit": true,
+    "escalate": true,
+    "approve_post": false,
+    "short_pay": false,
+    "request_credit_memo": false,
+    "edit_tenant_policy": false,
+    "reveal_redacted_span": true,
+    "run_simulator": false,
+    "run_evals": false,
+    "read_scorecard": true
+  },
+  "lock_reasons": {
+    "approve_post": "Requires role: finance_approver",
+    "short_pay": "Requires role: finance_approver",
+    "request_credit_memo": "Requires role: finance_approver",
+    "edit_tenant_policy": "Requires role: tenant_admin",
+    "run_simulator": "Demo mode is disabled",
+    "run_evals": "Demo mode is disabled"
+  }
+}
