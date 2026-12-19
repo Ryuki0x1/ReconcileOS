@@ -574,6 +574,42 @@
     "expected": {"outcome": "denied", "error_code": "OUTPUT_LIMIT_EXCEEDED"}
   },
   {
+    "id": "allowed-audit-case-detail-response-bytes-limit",
+    "description": "Pre-audit case detail response at the 262144-byte upstream read cap is allowed.",
+    "tool": "get_audit_summary",
+    "arguments_fixture": "fixtures/inputs/get-audit-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "audit_enabled": true,
+    "upstream": {
+      "case_detail": {"http_status": 200, "body_fixture": "fixtures/upstream/case-detail-acme.json", "response_bytes": 262144},
+      "http_status": 200,
+      "body_fixture": "fixtures/upstream/case-audit-acme.json"
+    },
+    "expected": {
+      "outcome": "allowed",
+      "output_fixture": "fixtures/outputs/get-audit-summary.json",
+      "assert_upstream_contains": ["before_state", "after_state", "reason", "idempotency_key", "request_hash", "response_json", "event_hash"]
+    }
+  },
+  {
+    "id": "denied-audit-case-detail-oversize-body",
+    "description": "Pre-audit case detail response exceeding 262144-byte read cap maps to OUTPUT_LIMIT_EXCEEDED before case tenant permission checks; audit GET not reached.",
+    "tool": "get_audit_summary",
+    "arguments_fixture": "fixtures/inputs/get-audit-summary-valid.json",
+    "credential_state": "valid",
+    "configured_tenant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "identity": {"http_status": 200, "body_fixture": "fixtures/identity/auditor-acme.json"},
+    "audit_enabled": true,
+    "upstream": {
+      "case_detail": {"http_status": 200, "body_fixture": "fixtures/upstream/case-detail-audit-tenant-mismatch.json", "response_bytes": 262145},
+      "http_status": 200,
+      "body_fixture": null
+    },
+    "expected": {"outcome": "denied", "error_code": "OUTPUT_LIMIT_EXCEEDED"}
+  },
+  {
     "id": "denied-audit-case-detail-read-audit-false",
     "description": "Auditor with global read_audit=true and opt-in still denied when case detail allowed_actions.read_audit=false; audit GET not reached.",
     "tool": "get_audit_summary",

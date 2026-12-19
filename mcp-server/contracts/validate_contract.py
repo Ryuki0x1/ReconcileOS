@@ -405,11 +405,25 @@ def _upstream_status_error(contract: dict[str, Any], status: Any) -> str | None:
     return None
 
 
+def checked_response_bytes(
+    spec: dict[str, Any], body: Any, context: str
+) -> int:
+    response_bytes = spec.get("response_bytes", compact_bytes(body))
+    if (
+        not isinstance(response_bytes, int)
+        or isinstance(response_bytes, bool)
+        or response_bytes < 0
+    ):
+        fail(f"{context} has invalid response_bytes")
+    return response_bytes
+
+
 def authorize_audit_case(
     upstream_spec: dict[str, Any],
     identity: dict[str, Any],
     args: dict[str, Any],
     contract: dict[str, Any],
+    context: str,
 ) -> dict[str, Any] | None:
     """Model the pre-audit GET /cases/{case_id} authorization gate.
 
@@ -437,6 +451,9 @@ def authorize_audit_case(
         return make_error(contract, "INVALID_UPSTREAM_RESPONSE")
     if not isinstance(detail, dict):
         return make_error(contract, "INVALID_UPSTREAM_RESPONSE")
+    response_bytes = checked_response_bytes(case_detail_spec, detail, context)
+    if response_bytes > contract["limits"]["upstream_response_bytes_max"]:
+        return make_error(contract, "OUTPUT_LIMIT_EXCEEDED")
     if detail.get("tenant_id") != identity["tenant"]["id"]:
         return make_error(contract, "ACCESS_DENIED")
     summary = detail.get("case_summary")
@@ -521,7 +538,13 @@ def evaluate_scenario(
     if not isinstance(upstream_spec, dict):
         fail(f"scenario {scenario.get('id')} reached upstream validation without upstream fixture")
     if tool == "get_audit_summary":
-        audit_case_error = authorize_audit_case(upstream_spec, identity, args, contract)
+        audit_case_error = authorize_audit_case(
+            upstream_spec,
+            identity,
+            args,
+            contract,
+            f"scenario {scenario.get('id')} case_detail",
+        )
         if audit_case_error is not None:
             return "denied", audit_case_error
     if upstream_spec.get("timed_out") is True:
@@ -544,13 +567,9 @@ def evaluate_scenario(
         upstream_body = load_json(fixture_path(body_ref))
     except ContractFailure:
         return "denied", make_error(contract, "INVALID_UPSTREAM_RESPONSE")
-    response_bytes = upstream_spec.get("response_bytes", compact_bytes(upstream_body))
-    if (
-        not isinstance(response_bytes, int)
-        or isinstance(response_bytes, bool)
-        or response_bytes < 0
-    ):
-        fail(f"scenario {scenario.get('id')} has invalid response_bytes")
+    response_bytes = checked_response_bytes(
+        upstream_spec, upstream_body, f"scenario {scenario.get('id')}"
+    )
     if response_bytes > contract["limits"]["upstream_response_bytes_max"]:
         return "denied", make_error(contract, "OUTPUT_LIMIT_EXCEEDED")
 
