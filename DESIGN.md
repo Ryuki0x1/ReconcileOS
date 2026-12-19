@@ -7,6 +7,14 @@ Scope: HITL finance operations workbench.
 
 An analyst opening a case should immediately see what differs, how much is supported and who can act. An approver should be able to trace the amount to a receipt and a clause, decide once and find the outcome again. Keep the selected invoice in view throughout.
 
+### Desktop visual direction
+
+The light workbench is the next desktop candidate. Use warm off-white around white work surfaces, ink text, quiet warm-gray dividers, and forest accents for primary actions and selected items. Keep amber and red for actual review and blocked states. Give the exception queue, evidence workspace, and decision rail distinct surfaces with a consistent spacing rhythm.
+
+Use the supplied dashboard references for visual hierarchy. Keep navigation quiet, make the case title and variance easy to find, and give the supported amount and invoice total comparable typography. Put the decision action near its confirmation details. Use the shared Button component for primary, secondary, and quiet actions with restrained hover and press feedback.
+
+Keep ReconcileOS's existing mark, finance workflow, case data, ledger table and evidence. Use one populated desktop view at 1440 px to judge the candidate. Preserve existing narrow layout behavior and avoid a separate phone design pass. This direction supersedes the dark palette for the desktop candidate below.
+
 ### Reference case and hierarchy
 
 Use the [product film](docs/media/reconcileos-promo-22s.mp4) for sequence and the [three-way match](docs/media/feature-3way-match.png) for emphasis. The live source is the Forge Supply partial-delivery fixture in `backend/app/services/simulator_service.py` and its HTTP assertions in `backend/tests/test_api_e2e.py`. Treat the following numbers as test data only.
