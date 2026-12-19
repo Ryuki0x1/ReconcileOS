@@ -11,12 +11,6 @@
   Reconcile invoices against purchase orders, delivery records and contract terms.
 </p>
 
-## Desktop workbench
-
-[![ReconcileOS desktop workbench with a synthetic partial-delivery case](docs/media/phase4-desktop-1440.png)](docs/media/phase4-desktop-1440.png)
-
-The light workbench shows the exception queue, invoice comparison, and decision panel together. Amounts use aligned digits with a plain zero. The desktop combines shadcn buttons, the Rare UI review filter, and the Magic UI scroll indicator. See [component credits and license terms](frontend/src/components/ui/THIRD_PARTY_NOTICES.md); the Vite build emits the same notices at `/THIRD_PARTY_NOTICES.md`.
-
 <p align="center">
   <a href="docs/media/reconcileos-promo-22s.mp4">
     <img alt="ReconcileOS 22-second invoice exception explainer" src="docs/media/reconcileos-promo-preview.gif" width="100%" />
@@ -24,6 +18,12 @@ The light workbench shows the exception queue, invoice comparison, and decision 
   <br />
   <sub><em>22-second invoice exception explainer — click to open the full 1080p 60fps video with audio (<a href="docs/media/reconcileos-promo-22s.mp4"><code>reconcileos-promo-22s.mp4</code></a>).</em></sub>
 </p>
+
+## Desktop workbench
+
+[![ReconcileOS desktop workbench with a synthetic partial-delivery case](docs/media/phase4-desktop-1440.png)](docs/media/phase4-desktop-1440.png)
+
+The light workbench shows the exception queue, invoice comparison, and decision panel together. Amounts use aligned digits with a plain zero. The desktop combines shadcn buttons, the Rare UI review filter, and the Magic UI scroll indicator. See [component credits and license terms](frontend/src/components/ui/THIRD_PARTY_NOTICES.md).
 
 <p align="center">
   <a href="https://github.com/Ryuki0x1/ReconcileOS/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Ryuki0x1/ReconcileOS/actions/workflows/ci.yml/badge.svg" /></a>
@@ -127,16 +127,22 @@ Use `docker compose down` to stop the stack. `docker compose down -v` also delet
 
 See the [Self-Hosting Guide](docs/SELF_HOSTING.md) for setup and the [Deployment Runbook](docs/DEPLOYMENT_RUNBOOK.md) for upgrades, rollback, and incident response.
 
+### Use your own data
+
+Submit your invoice JSON through the existing intake API and inspect the resulting case in a seeded local tenant. The local ERP simulator supplies PO and receipt evidence for the example. For customer data, tenant onboarding, contract import, and a live ERP adapter are still pending. [Try a custom invoice](docs/SELF_HOSTING.md#try-a-custom-invoice-on-a-local-demo-tenant) · [Production integration roadmap](#production-integration-roadmap)
+
 ## Read-only MCP access
 
 The optional [local MCP server](mcp-server/README.md) lets an MCP client inspect reconciliation cases through the existing FastAPI API. It exposes `list_cases` and `get_case_summary` to a tenant-bound auditor. The `get_audit_summary` tool requires explicit opt-in and case-level permission, and returns only event kinds and timestamps. Finance decisions stay in the workbench. See the [setup and live verification guide](mcp-server/README.md) for client configuration and local PostgreSQL tests.
+
+HTTP-capable agents and n8n can call the authenticated REST API directly. MCP adds tool discovery and a narrower read surface. The [agent access and currency plan](docs/AGENT_ACCESS_AND_CURRENCY_PLAN.md) maps the existing routes and plans a minimized REST option for external agents.
 
 ## Project status
 
 | Stage | Status |
 | --- | --- |
 | V1 · Reconciliation, policy, and approvals | Published, with a simulated ERP and self-hosting guide |
-| Phase 4 · Desktop workbench | Light layout, shared components, and clearer numerals implemented on the update branch |
+| Phase 4 · Desktop workbench | Merged in PR #2 with a light layout, shared components, and clearer numerals |
 | Phase 4 · Local MCP | Implemented and tested against FastAPI and PostgreSQL tenant isolation |
 | Enterprise rollout | Live ERP connectors and remote MCP authorization remain future work |
 
@@ -207,25 +213,16 @@ docker compose config --quiet
 | [`docs/adr/002-deterministic-policy-vs-llm.md`](docs/adr/002-deterministic-policy-vs-llm.md) | ADR-002: LLM Proposes, Deterministic `Decimal` Policy Decides |
 | [`docs/adr/003-langgraph-hitl-idempotency.md`](docs/adr/003-langgraph-hitl-idempotency.md) | ADR-003: Stateful LangGraph HITL with Durable Idempotency and ERP Intent Boundaries |
 
-## Known Gaps, Planned Security Hunt & Roadmap
+## Production integration roadmap
 
-### Known Gaps Before Live Enterprise Production
+The next milestone is a review-only pilot with a customer's own data. Each row is pending.
 
-- **Identity & SSO:** Replace HS256 demo tokens with customer OIDC / Entra ID SSO and IdP group-to-role mapping.
-- **External ERP Connectors:** Replace the simulated `legacy_erp` service with live SAP / NetSuite / Oracle OAuth and webhook connectors.
-- **Cloud & Observability Verification:** Complete live Azure OpenAI / AI Foundry + Entra ID Workload Identity verification, live Kubernetes Helm cluster deployment, Key Vault CSI secret rotation, and Prometheus / OpenTelemetry metrics with SLO alerts.
-- **Distributed Edge Cases:** See [`docs/adr/003-langgraph-hitl-idempotency.md`](docs/adr/003-langgraph-hitl-idempotency.md) for documented open items including mixed-version writer drain during upgrades, historical unlinked HITL escalation, preauthorized historical dispatch reconciliation, and earlier crash-window / 120s lease-rollover recovery.
+| Work | Acceptance evidence |
+| --- | --- |
+| Tenant and data onboarding | Provision an isolated tenant with identity and roles, validate its policy, and import and index its contracts. Verify tenant-scoped reads and document export and deletion. Support production workbench sign-in through customer OIDC or Entra ID. |
+| First live ERP connector | Start with one ERP sandbox. Map invoices, suppliers, POs, and goods receipts into the existing contracts, cover partial delivery and credits, and verify supplier provenance. Enable posting only after the customer signs off on matching, approval, retry, and receipt reconciliation. |
+| n8n intake and exception handoff | Publish an importable workflow for one invoice source. Validate and normalize payloads, submit through the authenticated intake API with a stable delivery key, and store the returned case reference. Route review notifications and failures to an operator with a correlation ID. Use bounded retries for transient failures and a manual recovery path for uncertain outcomes. Keep approvals, policy, and ERP posting in ReconcileOS. [HTTP Request node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/) · [n8n error workflows](https://docs.n8n.io/flow-logic/error-handling/) |
+| INR and multi-currency | Add an INR pilot tenant and consistent invoice, PO, receipt, and contract evidence. Validate per-currency policy limits, preserve the original currency through ERP and MCP, and display INR with Indian digit grouping. [Rollout and acceptance plan](docs/AGENT_ACCESS_AND_CURRENCY_PLAN.md#inr-and-multi-currency-plan) |
+| Pilot and operations | Run approved de-identified invoices, POs, receipts and contracts against documented expected decisions. Record false approvals, latency, cost, and duplicate-delivery behavior. Verify Azure identity, tracing, alerting, backup and restore, and Helm upgrade and rollback. Track defensive findings privately until disclosure is approved. |
 
-### Planned Adversarial Security Hunt (Hunt-First, Public GitHub Issues)
-
-The next milestone is a dedicated white-box and black-box cybersecurity run-through using [Strix](https://github.com/usestrix/strix) against the local stack and source repository, covering multi-tenant RLS/IDOR, JWT/RBAC and demo-mode boundaries, signed webhook attestation, concurrency and idempotency abuse, indirect prompt-injection / retrieval isolation, and SPA/nginx/Helm configuration.
-
-- **Hunt-first discipline:** This run is scoped strictly to discovering gaps, validating proof-of-concept exploits, and opening transparent GitHub Issues for every confirmed finding — **not patching during the hunt** — followed by tracked remediation PRs linked to each issue.
-
-### Next Proof-of-Work Milestones
-
-1. Adversarial security hunt and public GitHub Issue triage (Strix + manual PoC verification).
-2. Real-life messy invoice, PO, receipt, and vendor contract datasets ingested via signed webhooks, paired with live Azure OpenAI / LangSmith latency, cost, and `0%` false-approval benchmarks.
-3. Tracked remediation PRs closing filed security issues with regression tests.
-4. Local Kubernetes (`kind`) Helm deployment, upgrade/rollback drill, and pod-restart chaos soak test.
-5. UI polish (including `/evals` digest column layout) and expanded demo walkthrough recordings.
+The [idempotency ADR](docs/adr/003-langgraph-hitl-idempotency.md) tracks remaining recovery and mixed-version deployment cases. The [deployment runbook](docs/DEPLOYMENT_RUNBOOK.md) describes the existing deployment options.
