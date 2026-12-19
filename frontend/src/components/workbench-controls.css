@@ -1,0 +1,579 @@
+/* Phase 4 Wave 3B — Desktop-first visual polish for shared controls, tabs, and decision surface.
+ * Uses existing DESIGN.md & Wave 2A forest/mint/cream tokens defined in index.css.
+ * Scoped layer imported after index.css in main.tsx; preserves existing class contracts,
+ * keyboard semantics, server allowed_actions, and pending/disabled behavior.
+ */
+
+:root {
+  --wc-forest-active: #004D30;
+  --wc-transition-ms: 140ms;
+  --wc-transition-press-ms: 120ms;
+  --wc-ease: ease-out;
+}
+
+/* Shared buttons — cohesive geometry, restrained color/border transitions, crisp states */
+
+.btn,
+.link-button {
+  transition:
+    background-color var(--wc-transition-ms) var(--wc-ease),
+    border-color var(--wc-transition-ms) var(--wc-ease),
+    color var(--wc-transition-ms) var(--wc-ease),
+    box-shadow var(--wc-transition-press-ms) var(--wc-ease);
+}
+
+.btn {
+  letter-spacing: 0.005em;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--shell-surface-raised);
+  border-color: var(--brand-mint-mark);
+  color: var(--brand-cream);
+}
+
+.btn:active:not(:disabled) {
+  background: var(--shell-bg);
+  border-color: var(--brand-mint);
+  color: var(--brand-cream);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--citation);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Primary action (forest fill / cream text / mint rule) */
+
+.btn-primary,
+.btn-shell-primary {
+  background: var(--brand-forest);
+  border-color: var(--brand-mint-mark);
+  color: var(--on-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 243, 231, 0.14);
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-shell-primary:hover:not(:disabled) {
+  background: var(--brand-forest-hover);
+  border-color: var(--brand-cream);
+  color: var(--brand-cream);
+  box-shadow: inset 0 1px 0 rgba(255, 243, 231, 0.22);
+}
+
+.btn-primary:active:not(:disabled),
+.btn-shell-primary:active:not(:disabled) {
+  background: var(--wc-forest-active);
+  border-color: var(--brand-mint);
+  color: var(--brand-cream);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.btn-primary:disabled {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+.btn-shell-primary:focus-visible,
+.btn-shell-secondary:focus-visible {
+  outline: 2px solid var(--brand-mint);
+  outline-offset: 2px;
+}
+
+.btn-shell-primary:disabled,
+.btn-shell-secondary:disabled {
+  background: var(--shell-surface);
+  border-color: var(--shell-border);
+  color: #9FB8AB;
+  box-shadow: none;
+}
+
+/* Secondary action */
+
+.btn-secondary {
+  background: var(--surface);
+  border-color: var(--control-border);
+  color: var(--text);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--shell-surface-raised);
+  border-color: var(--brand-mint-mark);
+  color: var(--brand-cream);
+}
+
+.btn-secondary:active:not(:disabled) {
+  background: var(--shell-bg);
+  border-color: var(--brand-mint);
+  color: var(--brand-cream);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.btn-shell-secondary {
+  background: var(--shell-bg);
+  border-color: var(--shell-control-border);
+  color: var(--shell-fg);
+}
+
+.btn-shell-secondary:hover:not(:disabled) {
+  background: var(--shell-surface-raised);
+  border-color: var(--brand-mint-mark);
+  color: var(--brand-cream);
+}
+
+.btn-shell-secondary:active:not(:disabled) {
+  background: var(--shell-bg);
+  border-color: var(--brand-mint);
+  color: var(--brand-cream);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.38);
+}
+
+/* Quiet / tertiary action */
+
+.btn-quiet {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.btn-quiet:hover:not(:disabled) {
+  background: var(--shell-surface-raised);
+  border-color: var(--shell-control-border);
+  color: var(--brand-cream);
+}
+
+.btn-quiet:active:not(:disabled) {
+  background: var(--shell-bg);
+  border-color: var(--brand-mint-mark);
+  color: var(--brand-cream);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.32);
+}
+
+.btn-quiet:disabled {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+/* Link button */
+
+.link-button:hover:not(:disabled) {
+  background: var(--shell-surface-raised);
+  border-color: var(--shell-control-border);
+  color: var(--brand-cream);
+}
+
+.link-button:active:not(:disabled) {
+  background: var(--shell-bg);
+  border-color: var(--brand-mint-mark);
+  color: var(--brand-mint);
+}
+
+/* Form controls */
+
+.field-input {
+  transition:
+    background-color var(--wc-transition-ms) var(--wc-ease),
+    border-color var(--wc-transition-ms) var(--wc-ease);
+}
+
+.field-input:hover:not(:disabled):not([readonly]) {
+  background: var(--surface-raised);
+  border-color: var(--shell-control-border);
+}
+
+.field-input:focus-visible {
+  outline: 2px solid var(--citation);
+  outline-offset: 2px;
+}
+
+.field-input[aria-invalid="true"] {
+  border-color: var(--blocked);
+}
+
+.checkbox-row input[type="checkbox"],
+.checkbox-row input[type="radio"] {
+  accent-color: var(--brand-mint);
+}
+
+/* Shared tabs — anchored mint active indicator with crisp contrast */
+
+.tab-list {
+  gap: 2px;
+  border-bottom: 1px solid var(--shell-border);
+}
+
+.tab {
+  position: relative;
+  margin-bottom: -1px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  transition:
+    background-color var(--wc-transition-ms) var(--wc-ease),
+    border-color var(--wc-transition-ms) var(--wc-ease),
+    color var(--wc-transition-ms) var(--wc-ease);
+}
+
+.tab:hover:not(:disabled) {
+  background: var(--shell-surface-raised);
+  border-bottom-color: var(--shell-control-border);
+  color: var(--brand-cream);
+}
+
+.tab:active:not(:disabled) {
+  background: var(--shell-bg);
+  border-bottom-color: var(--brand-mint-mark);
+  color: var(--brand-cream);
+}
+
+.tab[aria-selected="true"] {
+  background: var(--shell-surface-raised);
+  border-color: var(--shell-control-border);
+  border-bottom-color: var(--brand-mint);
+  color: var(--brand-cream);
+}
+
+.tab[aria-selected="true"] .mono {
+  color: var(--brand-mint);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--citation);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.tab:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.aside-panel .tab-list {
+  flex-wrap: nowrap;
+  gap: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.aside-panel .tab {
+  flex: 1 0 auto;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 8px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  margin-bottom: 0;
+}
+
+.aside-panel .tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.tab-panel {
+  padding-top: 14px;
+}
+
+/* Decision rail & panel */
+
+.aside-panel {
+  gap: 14px;
+}
+
+.aside-panel > .section-heading-row {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--shell-border);
+}
+
+.aside-panel > .section-heading-row h2 {
+  color: var(--brand-cream);
+}
+
+.decision-form {
+  gap: 14px;
+}
+
+/* Approval summary card */
+
+.approval-summary {
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--shell-control-border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.approval-summary > strong {
+  color: var(--brand-cream);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Decision radio cards */
+
+.decision-options {
+  gap: 8px;
+}
+
+.decision-option {
+  padding: 10px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  transition:
+    background-color var(--wc-transition-ms) var(--wc-ease),
+    border-color var(--wc-transition-ms) var(--wc-ease),
+    box-shadow var(--wc-transition-press-ms) var(--wc-ease);
+}
+
+.decision-option:hover:not(.decision-option-locked) {
+  background: var(--shell-surface-raised);
+  border-color: var(--brand-mint-mark);
+}
+
+.decision-option:active:not(.decision-option-locked) {
+  background: var(--shell-bg);
+  border-color: var(--brand-mint);
+}
+
+.decision-option:focus-within {
+  box-shadow: 0 0 0 1px var(--citation);
+}
+
+.decision-option input[type="radio"] {
+  accent-color: var(--brand-mint);
+  cursor: pointer;
+}
+
+.decision-option input[type="radio"]:disabled {
+  cursor: not-allowed;
+}
+
+.decision-option-title {
+  color: var(--text);
+}
+
+.decision-option-selected {
+  background: var(--shell-surface-raised);
+  border-color: var(--brand-mint);
+  box-shadow: inset 3px 0 0 var(--brand-mint);
+}
+
+.decision-option-selected:hover:not(.decision-option-locked) {
+  background: var(--shell-surface-raised);
+  border-color: var(--brand-cream);
+}
+
+.decision-option-selected:focus-within {
+  box-shadow: inset 3px 0 0 var(--brand-mint), 0 0 0 1px var(--citation);
+}
+
+.decision-option-selected .decision-option-title {
+  color: var(--brand-cream);
+}
+
+.decision-selected-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-mint);
+  color: var(--on-selected);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+.decision-selected-tag svg {
+  margin-top: 0;
+}
+
+.decision-option-locked,
+.decision-option:has(input:disabled) {
+  border-color: var(--border);
+  background: var(--bg);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.decision-option-locked:hover,
+.decision-option:has(input:disabled):hover,
+.decision-option:has(input:disabled):active {
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+.decision-option-locked .decision-option-title,
+.decision-option:has(input:disabled) .decision-option-title {
+  color: var(--text-muted);
+}
+
+.decision-option-selected:has(input:disabled) {
+  background: var(--shell-surface);
+  border-color: var(--shell-control-border);
+  box-shadow: inset 3px 0 0 var(--shell-control-border);
+}
+
+.decision-option-selected:has(input:disabled) .decision-selected-tag {
+  background: var(--shell-surface-raised);
+  color: var(--shell-fg-muted);
+  border: 1px solid var(--shell-control-border);
+}
+
+/* Confirmation gate surface */
+
+.confirmation-box {
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--shell-control-border);
+  border-left: 3px solid var(--brand-mint-mark);
+  border-radius: var(--radius-md);
+  background: var(--shell-surface);
+}
+
+.confirmation-box h3 {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--shell-border);
+  color: var(--brand-cream);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.confirm-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.confirm-grid dt {
+  margin-top: 6px;
+  color: var(--shell-fg-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.confirm-grid > div:first-child dt {
+  margin-top: 0;
+}
+
+.confirm-grid dd {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--shell-border);
+  color: var(--shell-fg);
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.confirm-grid > div:last-child dd {
+  padding-bottom: 2px;
+  border-bottom: 0;
+}
+
+.confirmation-box .checkbox-row {
+  margin-top: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--shell-control-border);
+  border-radius: var(--radius-sm);
+  background: var(--shell-bg);
+  color: var(--shell-fg);
+  cursor: pointer;
+  transition:
+    background-color var(--wc-transition-ms) var(--wc-ease),
+    border-color var(--wc-transition-ms) var(--wc-ease);
+}
+
+.confirmation-box .checkbox-row:hover:not(:has(input:disabled)) {
+  background: var(--shell-surface-raised);
+  border-color: var(--brand-mint-mark);
+}
+
+.confirmation-box .checkbox-row:has(input:checked) {
+  background: var(--shell-surface-raised);
+  border-color: var(--brand-mint);
+}
+
+.confirmation-box .checkbox-row:has(input:disabled) {
+  border-color: var(--shell-border);
+  background: var(--shell-bg);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.confirmation-box .checkbox-row:has(input[aria-invalid="true"]) {
+  border-color: var(--blocked);
+}
+
+.decision-form .btn-block {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Decision receipt */
+
+.receipt-box {
+  gap: 8px;
+  padding: 14px;
+  border-left-width: 3px;
+  border-radius: var(--radius-md);
+  background: var(--shell-surface);
+}
+
+.receipt-box strong {
+  color: var(--brand-cream);
+}
+
+.receipt-grid {
+  gap: 6px 10px;
+}
+
+.receipt-grid dt {
+  color: var(--shell-fg-muted);
+}
+
+.receipt-grid dd {
+  color: var(--shell-fg);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Audit / idempotency footer separator in aside */
+
+.aside-panel > .stack:last-child {
+  padding-top: 12px;
+  border-top: 1px solid var(--shell-border);
+}
+
+/* Reduced motion — disable transitions completely while keeping crisp static states */
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .link-button,
+  .field-input,
+  .tab,
+  .decision-option,
+  .confirmation-box .checkbox-row {
+    transition: none !important;
+  }
+}

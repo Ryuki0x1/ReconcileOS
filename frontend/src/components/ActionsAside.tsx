@@ -359,12 +359,12 @@ function DecisionPanel({
     if (!decision) {
       return [];
     }
-    const rows: { label: string; value: string }[] = [
+    const rows: { label: string; value: string; mono?: boolean }[] = [
       { label: "Tenant", value: `${tenantName} (${tenantShortCode})` },
-      { label: "Invoice", value: summary.external_invoice_id },
+      { label: "Invoice", value: summary.external_invoice_id, mono: true },
       { label: "Decision", value: decisionLabel(decision) },
-      { label: "Invoice total", value: invoiceTotalDisplay },
-      { label: "Matched payable total", value: matchedPayableDisplay },
+      { label: "Invoice total", value: invoiceTotalDisplay, mono: true },
+      { label: "Matched payable total", value: matchedPayableDisplay, mono: true },
     ];
     if (decision === "APPROVE_POST") {
       rows.push({
@@ -382,8 +382,13 @@ function DecisionPanel({
           shortPayAmount === ""
             ? "Not entered"
             : `${formatDecimalString(shortPayAmount)} ${summary.currency}`,
+        mono: shortPayAmount !== "",
       });
-      rows.push({ label: "Eligible outstanding balance", value: matchedPayableDisplay });
+      rows.push({
+        label: "Eligible outstanding balance",
+        value: matchedPayableDisplay,
+        mono: true,
+      });
       rows.push({
         label: "ERP destination",
         value: "Legacy ERP tenant-scoped short-pay posting; success requires persisted ERP acknowledgement.",
@@ -395,6 +400,7 @@ function DecisionPanel({
           creditMemoAmount === ""
             ? "Not entered"
             : `${formatDecimalString(creditMemoAmount)} ${summary.currency}`,
+        mono: creditMemoAmount !== "",
       });
       rows.push({
         label: "Acknowledgement",
@@ -411,6 +417,7 @@ function DecisionPanel({
     rows.push({
       label: "Versions",
       value: `Policy v${summary.policy_version} · Checkpoint v${summary.checkpoint_version}`,
+      mono: true,
     });
     return rows;
   }, [
@@ -903,7 +910,7 @@ function DecisionPanel({
                 {summaryRows.map((row) => (
                   <div key={row.label} style={{ display: "contents" }}>
                     <dt>{row.label}</dt>
-                    <dd>{row.value}</dd>
+                    <dd className={row.mono ? "mono tabular" : undefined}>{row.value}</dd>
                   </div>
                 ))}
               </dl>
