@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from .contract import Contract
 from .errors import ToolFailure
+
+_BACKEND_SPACE_TIMESTAMP = re.compile(
+    r"^(?P<date>[0-9]{4}-[0-9]{2}-[0-9]{2}) "
+    r"(?P<time>[0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]{1,9})?(?:Z|[+-][0-9]{2}:[0-9]{2}))$"
+)
 
 
 def reject_constant(value: str) -> Any:
@@ -136,6 +143,13 @@ def project_case_summary(contract: Contract, upstream: Any) -> dict[str, Any]:
     return output
 
 
+def _normalize_audit_timestamp(created_at: str) -> str:
+    match = _BACKEND_SPACE_TIMESTAMP.fullmatch(created_at)
+    if match is None:
+        return created_at
+    return f"{match.group('date')}T{match.group('time')}"
+
+
 def project_audit_summary(contract: Contract, upstream: Any) -> dict[str, Any]:
     data = require_mapping(upstream, "CaseAuditResponse")
     raw_events = require_list(data, "audit_events", "CaseAuditResponse")
@@ -146,7 +160,12 @@ def project_audit_summary(contract: Contract, upstream: Any) -> dict[str, Any]:
         created_at = require_key(event, "created_at", f"audit_events[{index}]")
         if not isinstance(action, str) or not isinstance(created_at, str):
             raise ToolFailure("INVALID_UPSTREAM_RESPONSE")
-        normalized.append({"event_kind": action, "occurred_at": created_at})
+        normalized.append(
+            {
+                "event_kind": action,
+                "occurred_at": _normalize_audit_timestamp(created_at),
+            }
+        )
     output = {
         "events": normalized[:20],
         "truncated": len(normalized) > 20,

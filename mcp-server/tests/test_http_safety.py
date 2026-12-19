@@ -395,6 +395,62 @@ async def test_minimized_list_cases_output_bound_is_enforced(contract: Contract)
 
 
 @pytest.mark.anyio
+async def test_audit_projection_normalizes_backend_timestamps_and_rejects_invalid(
+    contract: Contract,
+) -> None:
+    audit = load_fixture("fixtures/upstream/case-audit-acme.json")
+    audit["audit_events"][0]["created_at"] = "2026-12-20 00:00:00+00:00"
+    audit["audit_events"][1]["created_at"] = "2026-12-20 05:30:05.123456+05:30"
+    audit_response: Any = audit
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path == "/api/v1/auth/me":
+            return _fixture_response("fixtures/identity/auditor-acme.json")
+        if request.url.path == f"/api/v1/cases/{CASE_ID}":
+            return _fixture_response("fixtures/upstream/case-detail-acme.json")
+        if request.url.path == f"/api/v1/cases/{CASE_ID}/audit":
+            return _json_response(audit_response)
+        return httpx2.Response(status_code=500, content=b"")
+
+    runtime = make_runtime(
+        contract, transport=httpx2.MockTransport(handler), audit_enabled=True
+    )
+    payload = await runtime.call_tool("get_audit_summary", {"case_id": CASE_ID})
+    assert payload == {
+        "events": [
+            {
+                "event_kind": "HUMAN_DECISION",
+                "occurred_at": "2026-12-20T00:00:00+00:00",
+            },
+            {
+                "event_kind": "POLICY_BLOCKED",
+                "occurred_at": "2026-12-20T05:30:05.123456+05:30",
+            },
+        ],
+        "truncated": False,
+    }
+
+    for created_at in (
+        "2026-12-20 00:00:00",
+        "2026-12-20T00:00:00",
+        "2026-12-20 00:00:00+00",
+        "2026-12-20  00:00:00+00:00",
+        "2026-12-20 00:00+00:00",
+        "2026-12-20 00:00:00+00:00 trailing",
+        "not-a-timestamp",
+        123,
+    ):
+        invalid_audit = load_fixture("fixtures/upstream/case-audit-acme.json")
+        invalid_audit["audit_events"][0]["created_at"] = created_at
+        audit_response = invalid_audit
+        runtime = make_runtime(
+            contract, transport=httpx2.MockTransport(handler), audit_enabled=True
+        )
+        payload = await runtime.call_tool("get_audit_summary", {"case_id": CASE_ID})
+        assert payload["error_code"] == "INVALID_UPSTREAM_RESPONSE"
+
+
+@pytest.mark.anyio
 async def test_upstream_invalid_values_fail_closed(contract: Contract) -> None:
     detail = load_fixture("fixtures/upstream/case-detail-acme.json")
     detail["case_summary"]["matched_payable_total"] = 1050.0
