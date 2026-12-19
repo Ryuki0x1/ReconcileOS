@@ -1,0 +1,292 @@
+/* Shared Button component. Scoped .ros-button namespace keeps these actions
+ * independent from legacy .btn utilities while staying on DESIGN.md tokens.
+ */
+
+.ros-button {
+  --ros-button-forest-pressed: #004d30;
+  --ros-button-radius: var(--radius-dialog);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--ros-button-radius);
+  background-color: transparent;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 140ms ease-out,
+    border-color 140ms ease-out,
+    color 140ms ease-out,
+    box-shadow 140ms ease-out;
+}
+
+.ros-button:focus-visible {
+  outline: 2px solid var(--citation);
+  outline-offset: 2px;
+}
+
+.shell-header .ros-button:focus-visible {
+  outline-color: var(--brand-mint);
+}
+
+.ros-button__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition:
+    background-color 140ms ease-out,
+    border-color 140ms ease-out,
+    color 140ms ease-out;
+}
+
+.ros-button__icon svg {
+  display: block;
+}
+
+.ros-button__label {
+  display: inline-block;
+  min-width: 0;
+}
+
+/* Primary: forest fill, mint rule and icon plate, cream label */
+
+.ros-button--primary {
+  background-color: var(--brand-forest);
+  border-color: var(--brand-mint-mark);
+  color: var(--on-primary);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 243, 231, 0.16),
+    inset 0 -1px 0 rgba(16, 28, 23, 0.42);
+}
+
+.ros-button--primary .ros-button__icon {
+  border-color: rgba(153, 241, 193, 0.42);
+  background-color: rgba(153, 241, 193, 0.14);
+  color: var(--brand-mint);
+}
+
+.ros-button--primary:hover:not(:disabled) {
+  background-color: var(--brand-forest-hover);
+  border-color: var(--brand-cream);
+  color: var(--brand-cream);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 243, 231, 0.24),
+    inset 0 -1px 0 rgba(16, 28, 23, 0.3);
+}
+
+.ros-button--primary:hover:not(:disabled) .ros-button__icon {
+  border-color: var(--brand-mint);
+  background-color: rgba(153, 241, 193, 0.2);
+  color: var(--brand-cream);
+}
+
+.ros-button--primary:active:not(:disabled) {
+  background-color: var(--ros-button-forest-pressed);
+  border-color: var(--brand-mint);
+  color: var(--brand-cream);
+  box-shadow: inset 0 2px 4px rgba(4, 20, 13, 0.5);
+}
+
+.ros-button--primary:active:not(:disabled) .ros-button__icon {
+  border-color: var(--brand-mint-mark);
+  background-color: rgba(153, 241, 193, 0.16);
+}
+
+/* Secondary: neutral outlined control with tone only on interaction */
+
+.ros-button--secondary {
+  background-color: var(--surface);
+  border-color: var(--control-border);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(232, 237, 243, 0.05);
+}
+
+.ros-button--secondary .ros-button__icon {
+  border-color: rgba(113, 131, 153, 0.55);
+  background-color: rgba(232, 237, 243, 0.05);
+  color: var(--text-muted);
+}
+
+.ros-button--secondary:hover:not(:disabled) {
+  background-color: var(--surface-raised);
+  border-color: var(--brand-mint-mark);
+  color: var(--brand-cream);
+  box-shadow: inset 0 1px 0 rgba(255, 243, 231, 0.12);
+}
+
+.ros-button--secondary:hover:not(:disabled) .ros-button__icon {
+  border-color: var(--brand-mint-mark);
+  background-color: rgba(153, 241, 193, 0.12);
+  color: var(--brand-mint);
+}
+
+.ros-button--secondary:active:not(:disabled) {
+  background-color: var(--bg);
+  border-color: var(--brand-mint);
+  color: var(--brand-cream);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.36);
+}
+
+.ros-button--secondary:active:not(:disabled) .ros-button__icon {
+  border-color: var(--brand-mint-mark);
+  background-color: rgba(153, 241, 193, 0.1);
+  color: var(--brand-mint);
+}
+
+/* Quiet: text utility for secondary recovery actions */
+
+.ros-button--quiet {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--control-border);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.ros-button--quiet .ros-button__icon {
+  color: var(--text-muted);
+}
+
+.ros-button--quiet:hover:not(:disabled) {
+  background-color: rgba(232, 237, 243, 0.07);
+  border-color: transparent;
+  color: var(--brand-cream);
+  text-decoration-color: currentColor;
+}
+
+.ros-button--quiet:hover:not(:disabled) .ros-button__icon {
+  color: var(--brand-mint);
+}
+
+.ros-button--quiet:active:not(:disabled) {
+  background-color: rgba(16, 28, 23, 0.72);
+  border-color: transparent;
+  color: var(--brand-cream);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+/* Disabled: static neutral cutout with no hover or press response */
+
+.ros-button:disabled {
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.ros-button--primary:disabled,
+.ros-button--secondary:disabled {
+  background-color: var(--surface);
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+.ros-button--primary:disabled .ros-button__icon,
+.ros-button--secondary:disabled .ros-button__icon {
+  border-color: var(--border);
+  background-color: transparent;
+  color: var(--text-muted);
+}
+
+.shell-header .ros-button--primary:disabled {
+  background-color: var(--shell-surface);
+  border-color: var(--shell-border);
+  color: #9fb8ab;
+}
+
+.ros-button--quiet:disabled {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+  text-decoration-color: transparent;
+}
+
+.ros-button--quiet:disabled .ros-button__icon {
+  color: var(--text-muted);
+}
+
+/* Sizes */
+
+.ros-button--sm {
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.ros-button--sm.ros-button--has-icon {
+  padding-left: 7px;
+}
+
+.ros-button--sm .ros-button__icon {
+  width: 20px;
+  height: 20px;
+}
+
+.ros-button--md.ros-button--has-icon {
+  padding-left: 9px;
+  padding-right: 13px;
+}
+
+.ros-button--lg {
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.ros-button--lg.ros-button--has-icon {
+  padding-left: 11px;
+}
+
+.ros-button--lg .ros-button__icon {
+  width: 24px;
+  height: 24px;
+}
+
+.ros-button--block {
+  display: flex;
+  width: 100%;
+}
+
+/* Preserve compact shell sizing from the existing header/control rules */
+
+@media (max-width: 1024px) {
+  .shell-header .ros-button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 639px) {
+  .shell-simulator .ros-button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ros-button,
+  .ros-button__icon {
+    transition: none !important;
+  }
+}

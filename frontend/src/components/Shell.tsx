@@ -26,6 +26,7 @@ import {
   SCENARIO_OPTIONS,
 } from "../lib/format";
 import { isRoutePath, PRIMARY_ROUTES, type RoutePath } from "../lib/routes";
+import { Button } from "./Button";
 import { RlsIsolationBadge } from "./StatusBadge";
 
 const COMPACT_SHELL_QUERY = "(max-width: 639px)";
@@ -499,9 +500,11 @@ export function Shell({
                   ))}
                 </select>
               </div>
-              <button
+              <Button
                 type="button"
-                className="btn btn-shell-primary"
+                variant="primary"
+                icon={Play}
+                busy={simInFlight}
                 onClick={() => void handleRunScenario()}
                 disabled={simulatorDisabled}
                 aria-label="Run scenario"
@@ -511,9 +514,8 @@ export function Shell({
                     : undefined
                 }
               >
-                <Play size={14} aria-hidden="true" />
                 {simInFlight ? "Running scenario..." : "Run scenario"}
-              </button>
+              </Button>
             </div>
           </div>
 

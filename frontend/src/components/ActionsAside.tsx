@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
+  ArrowRight,
   Check,
   Copy,
   Lock,
   RefreshCw,
+  RotateCcw,
   ScrollText,
   TriangleExclamationPoint,
 } from "lucide-react";
@@ -43,6 +45,7 @@ import {
   idempotencyOutcomeLabel,
   safePrettyJson,
 } from "../lib/format";
+import { Button } from "./Button";
 import { IdempotencyOutcomeBadge } from "./StatusBadge";
 import { Tabs } from "./Tabs";
 
@@ -500,23 +503,26 @@ function DecisionPanel({
                   drawer or switching cases does not cancel this locked submission.
                 </span>
                 <div className="row">
-                  <button
+                  <Button
                     type="button"
-                    className="btn btn-secondary btn-small"
+                    variant="secondary"
+                    size="sm"
+                    icon={RotateCcw}
                     onClick={handleRetryOriginal}
                     disabled
                   >
                     Retry exact original submission
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="btn btn-secondary btn-small"
+                    variant="quiet"
+                    size="sm"
+                    icon={RefreshCw}
                     onClick={handleCheckStatus}
                     disabled
                   >
-                    <RefreshCw size={14} aria-hidden="true" />
                     Reconcile / Check status
-                  </button>
+                  </Button>
                 </div>
               </>
             ) : (
@@ -597,23 +603,26 @@ function DecisionPanel({
                   </span>
                 ) : null}
                 <div className="row">
-                  <button
+                  <Button
                     type="button"
-                    className="btn btn-secondary btn-small"
+                    variant="secondary"
+                    size="sm"
+                    icon={RotateCcw}
                     onClick={handleRetryOriginal}
                     disabled={inFlight}
                   >
                     Retry exact original submission
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="btn btn-secondary btn-small"
+                    variant="quiet"
+                    size="sm"
+                    icon={RefreshCw}
                     onClick={handleCheckStatus}
                     disabled={inFlight}
                   >
-                    <RefreshCw size={14} aria-hidden="true" />
                     Reconcile / Check status
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
@@ -955,13 +964,17 @@ function DecisionPanel({
               ) : null}
             </div>
 
-            <button
+            <Button
               type="submit"
-              className={`btn btn-block${decision === "APPROVE_POST" ? " btn-primary" : ""}`}
+              variant={decision === "APPROVE_POST" ? "primary" : "secondary"}
+              size="lg"
+              block
+              icon={decision === "APPROVE_POST" ? Check : ArrowRight}
+              busy={inFlight}
               disabled={inFlight || unresolvedIntent !== null}
             >
               {inFlight ? "Submitting decision..." : decisionSubmitLabel(decision)}
-            </button>
+            </Button>
             <p className="small muted">
               One in-flight submission per intent with a stable X-Idempotency-Key. Policy,
               checkpoint, RBAC, scan and dual-approval gates remain authoritative on the server.
@@ -1175,9 +1188,15 @@ export function ActionsAside({
         <strong>Audit fetch failed (separate from any decision receipt)</strong>
         <span className="break-anywhere">{auditError}</span>
         <div>
-          <button type="button" className="btn btn-secondary btn-small" onClick={reloadAudit}>
+          <Button
+            type="button"
+            variant="quiet"
+            size="sm"
+            icon={RefreshCw}
+            onClick={reloadAudit}
+          >
             Retry audit
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -1253,9 +1272,15 @@ export function ActionsAside({
         <strong>Idempotency fetch failed</strong>
         <span className="break-anywhere">{auditError}</span>
         <div>
-          <button type="button" className="btn btn-secondary btn-small" onClick={reloadAudit}>
+          <Button
+            type="button"
+            variant="quiet"
+            size="sm"
+            icon={RefreshCw}
+            onClick={reloadAudit}
+          >
             Retry records
-          </button>
+          </Button>
         </div>
       </div>
     </div>
