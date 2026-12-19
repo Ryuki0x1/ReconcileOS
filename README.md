@@ -11,6 +11,12 @@
   Reconcile invoices against purchase orders, delivery records and contract terms.
 </p>
 
+## Desktop workbench
+
+[![ReconcileOS desktop workbench with a synthetic partial-delivery case](docs/media/phase4-desktop-1440.png)](docs/media/phase4-desktop-1440.png)
+
+The light workbench shows the exception queue, invoice comparison, and decision panel together. Amounts use aligned digits with a plain zero. The desktop combines shadcn buttons, the Rare UI review filter, and the Magic UI scroll indicator. See [component credits and license terms](frontend/src/components/ui/THIRD_PARTY_NOTICES.md); the Vite build emits the same notices at `/THIRD_PARTY_NOTICES.md`.
+
 <p align="center">
   <a href="docs/media/reconcileos-promo-22s.mp4">
     <img alt="ReconcileOS 22-second invoice exception explainer" src="docs/media/reconcileos-promo-preview.gif" width="100%" />
@@ -120,12 +126,6 @@ Use `docker compose down` to stop the stack. `docker compose down -v` also delet
 | Kubernetes via Helm | Production with external PostgreSQL 16, split Secrets, and TLS ingress | [Helm setup](docs/SELF_HOSTING.md#option-3-self-hosting-on-kubernetes-via-helm) |
 
 See the [Self-Hosting Guide](docs/SELF_HOSTING.md) for setup and the [Deployment Runbook](docs/DEPLOYMENT_RUNBOOK.md) for upgrades, rollback, and incident response.
-
-## Desktop workbench
-
-![ReconcileOS desktop workbench with a synthetic partial-delivery case](docs/media/phase4-desktop-1440.png)
-
-The light workbench shows the exception queue, invoice comparison, and decision panel together. Amounts use aligned digits with a plain zero. The desktop combines shadcn buttons, the Rare UI review filter, and the Magic UI scroll indicator. See [component credits and license terms](frontend/src/components/ui/THIRD_PARTY_NOTICES.md); the Vite build emits the same notices at `/THIRD_PARTY_NOTICES.md`.
 
 ## Read-only MCP access
 
