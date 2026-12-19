@@ -140,7 +140,7 @@ The optional [local MCP server](mcp-server/README.md) lets an MCP client inspect
 | Stage | Status |
 | --- | --- |
 | V1 · Reconciliation, policy, and approvals | Published, with a simulated ERP and self-hosting guide |
-| Phase 4 · Desktop workbench | Light layout, shared components, and clearer numerals implemented on the update branch |
+| Phase 4 · Desktop workbench | Merged in PR #2 with a light layout, shared components, and clearer numerals |
 | Phase 4 · Local MCP | Implemented and tested against FastAPI and PostgreSQL tenant isolation |
 | Enterprise rollout | Live ERP connectors and remote MCP authorization remain future work |
 
