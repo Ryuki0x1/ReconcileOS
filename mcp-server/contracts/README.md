@@ -10,14 +10,14 @@ python mcp-server/contracts/validate_contract.py
 
 ## Source mapping (exact v1 backend fields)
 
-`contract.json` pins `backend/app/api/cases.py`, `case_schemas.py`, `auth.py`, `auth/rbac.py`, `auth/jwt.py`, `services/case_service.py`, `services/audit_service.py`, `api/errors.py` and `main.py`.
+`contract.json` pins `backend/app/api/cases.py`, `case_schemas.py`, `auth.py`, `auth/rbac.py`, `auth/jwt.py`, `services/case_service.py`, `services/audit_service.py`, `api/errors.py`, `main.py` and `backend/alembic/versions/0001_initial_schema_rls.py`.
 
 ### Identity: `GET /api/v1/auth/me` (`backend/app/api/auth.py::me`)
 
 - Exact response fields are pinned in `schemas/identity-me.response.schema.json`: `actor{sub, role}`, `tenant{id, slug, short_code, name}`, `capabilities` (all 11 booleans: `read_evidence`, `read_audit`, `escalate`, `approve_post`, `short_pay`, `request_credit_memo`, `edit_tenant_policy`, `reveal_redacted_span`, `run_simulator`, `run_evals`, `read_scorecard`) and `lock_reasons` (subset of the 7 action keys in `rbac.get_capabilities`).
-- Before every tool call the server verifies the launcher bearer credential via `GET /api/v1/auth/me` (2s timeout, no shared cache), validates this schema, and requires **all** of: `actor.role == "auditor"`, `tenant.id == RECONCILEOS_MCP_TENANT_ID`, and the tool capability (`read_evidence` for list/summary, `read_audit` for audit). Absent, malformed, non-auditor or mismatched identity fails closed.
+- Before every tool call the server verifies the launcher bearer credential via `GET /api/v1/auth/me` (2s timeout, no shared cache), validates this schema, and requires **all** of: `actor.role == "auditor"`, `tenant.id == RECONCILEOS_MCP_TENANT_ID`, and the tool capability (`read_evidence` for list/summary, `read_audit` for audit). Absent, malformed, non-auditor or mismatched identity fails closed. Identity deadline exceeded maps to `UPSTREAM_TIMEOUT`; identity 429/5xx/transport failure maps to `UPSTREAM_UNAVAILABLE`; 404/other non-200 maps to `ACCESS_DENIED`; 401 maps to `ACCESS_EXPIRED`.
 - Credential source is the protected launcher only: `RECONCILEOS_API_BASE_URL`, `RECONCILEOS_MCP_ACCESS_TOKEN` (secret; never a tool argument, stdout, error or log), `RECONCILEOS_MCP_TENANT_ID` (canonical lowercase UUID), and optional `RECONCILEOS_MCP_AUDIT_ENABLED` (enabled only when exactly `true`; absent/other = disabled). No client-selected tenant or role.
-- **`/auth/me` demo-directory dependency:** `me()` calls `get_demo_tenants()` and returns 404 when the credential tenant is absent from that directory. `/auth/me` is **not** blocked by `demo_mode` or `DemoGateMiddleware` (only `/auth/demo-directory`, `/auth/demo-token`, `/simulator/run` and POST `/evals/run` are gated), and `demo_mode` only changes `run_simulator`/`run_evals` capability locks. Therefore a non-demo token works on `/auth/me` only while its tenant remains in `get_demo_tenants()`; real non-demo tenants would get 404 -> `ACCESS_DENIED`. Decoupling `/me` from the demo directory is a backend design decision, not part of Wave 1B.
+- **`/auth/me` registered-tenant dependency (not demo-only):** `me()` calls `get_demo_tenants()`, whose pinned migration SQL (`backend/alembic/versions/0001_initial_schema_rls.py`) is `SELECT t.id, t.slug, t.short_code, t.name FROM public.tenants AS t ORDER BY t.slug`. Despite the function name it reads **all registered tenants**, not only `_DEMO_SLUGS`. `/auth/me` is **not** blocked by `demo_mode` or `DemoGateMiddleware` (only `/auth/demo-directory`, `/auth/demo-token`, `/simulator/run` and POST `/evals/run` are gated), and `demo_mode` only changes `run_simulator`/`run_evals` capability locks. Therefore a registered non-demo tenant passes `/auth/me`; `/auth/me` returns 404 only when the credential tenant is absent from `public.tenants`, mapped by MCP to `ACCESS_DENIED`. Non-demo and absent-tenant behavior is covered by fixtures/scenarios; no backend change is part of Wave 1B.
 - **Auditor vs `read_audit`:** `rbac.get_capabilities` returns `read_audit: true` for every role, so `read_audit` cannot establish auditor identity. The MCP gate requires `actor.role == "auditor"` from the verified `/me` response independently.
 - JWT claims (`iss`, `aud`, `exp`, `iat`, `sub`, `tenant_id`, `role`, `demo_session`, HS256) are verified by the backend `decode_token`; expired/invalid tokens surface as 401, mapped by MCP to `ACCESS_EXPIRED`.
 
@@ -30,12 +30,12 @@ python mcp-server/contracts/validate_contract.py
 ### `get_case_summary` -> `GET /api/v1/cases/{case_id}` (`read_case_detail` / `get_case_detail`)
 
 - Input (`schemas/get-case-summary.input.schema.json`): only `case_id`, canonical lowercase hyphenated UUID. Rejects malformed IDs, traversal text, uppercase UUID forms, extra arguments (`tenant_id`, `role`, `action`).
-- Output (`schemas/get-case-summary.output.schema.json`): only `status`, `currency`, `matched_payable_total` (from `CaseSummaryResponse`); `line_differences[]` from `LedgerLineResponse` with `line_id`, `evidence_status`, `verdict`, `amount_delta`, `received_qty_delta`, `unit_price_pct_delta`, `linked_clause_id` (max 200); and `citation_identifiers[]` from `ContractCitationResponse` with `clause_id`, `section`, `page_number` (max 50). Amounts remain decimal strings.
+- Output (`schemas/get-case-summary.output.schema.json`): only `status`, `currency`, `matched_payable_total` (from `CaseSummaryResponse`); `line_differences[]` from `LedgerLineResponse` with `line_id`, `evidence_status`, `verdict`, `amount_delta`, `received_qty_delta`, `unit_price_pct_delta`, `linked_clause_id` (max 200); and `citation_identifiers[]` from `ContractCitationResponse` with **only** `clause_id` and `page_number` (max 50). Free-text `section` is stripped throughout (schema rejects it, projection drops it, synthetic sentinel fixture proves non-leakage). Amounts remain decimal strings.
 - Excluded as untrusted document content or unnecessary authority data: `dispute_email` (`body_text`, `subject`, `sender`, `sanitized_excerpt`, `full_plain_text_redacted`), `quoted_span`, line `description`/`sku`/`unit`/quantities, `provider_input_scan`, `timeline_events`/reasons/interrupt payloads, `allowed_actions`, `lock_reasons`, `approvals_received`, `llm_proposal`, `contract_title`, `char_start`/`char_end`, `similarity_score`, `retrieved_at`, `tenant_id`, `actor_role`.
 
 ### `get_audit_summary` -> `GET /api/v1/cases/{case_id}/audit` (`read_case_audit` / `get_case_audit`)
 
-- **Disabled by default.** Requires deployment opt-in `RECONCILEOS_MCP_AUDIT_ENABLED=true`, verified `actor.role == "auditor"`, and verified `capabilities.read_audit == true` (all three gates tested independently).
+- **Disabled by default.** Requires **all** gates: deployment opt-in `RECONCILEOS_MCP_AUDIT_ENABLED=true`, verified tenant-bound `actor.role == "auditor"`, verified global `capabilities.read_audit == true`, **and** before any audit GET a case detail GET `/api/v1/cases/{case_id}` whose `tenant_id` matches the verified identity tenant, `case_summary.id` matches the requested `case_id`, and `allowed_actions.read_audit === true`. Absent, mismatched, malformed or false case-specific authorization fails closed with `ACCESS_DENIED` without calling the audit endpoint.
 - Input (`schemas/get-audit-summary.input.schema.json`): only `case_id` UUID.
 - Output (`schemas/get-audit-summary.output.schema.json`): first 20 events in backend `seq_id` order as `{events:[{event_kind, occurred_at}], truncated}` mapping `AuditEventResponse.action` -> `event_kind` and `created_at` -> `occurred_at`. Excluded raw records: `seq_id`, `event_id`, `tenant_id`, `case_id`, `actor_sub`, `actor_role`, `reason`, `before_state`, `after_state`, `policy_version`, `checkpoint_ref`, `idempotency_key`, `erp_posting_id`, `prev_hash`, `event_hash`, and every `idempotency_records` field (`request_hash`, `response_json`, etc.).
 
@@ -49,27 +49,27 @@ python mcp-server/contracts/validate_contract.py
 
 | Condition | Error code |
 | --- | --- |
-| Missing/malformed credential, non-auditor role, tenant mismatch, `/auth/me` 404 or invalid identity body, missing capability, audit opt-in disabled, upstream 403 | `ACCESS_DENIED` |
+| Missing/malformed credential, non-auditor role, tenant mismatch, `/auth/me` 404 or invalid identity body, missing capability, audit opt-in disabled, audit case-detail absent/mismatch/`allowed_actions.read_audit != true`, upstream 403 | `ACCESS_DENIED` |
 | Expired credential, `/auth/me` 401, upstream 401 between calls | `ACCESS_EXPIRED` |
 | Unknown tool, malformed/extra arguments, pagination/filter bounds, non-object args | `INVALID_ARGUMENTS` |
 | Upstream 404 (including cross-tenant RLS miss) | `CASE_NOT_FOUND` |
-| Identity/upstream deadline exceeded | `UPSTREAM_TIMEOUT` |
-| Upstream 5xx/429/transport failure | `UPSTREAM_UNAVAILABLE` |
+| Identity or upstream deadline exceeded | `UPSTREAM_TIMEOUT` |
+| Identity or upstream 5xx/429/transport failure | `UPSTREAM_UNAVAILABLE` |
 | Upstream 200 missing/wrong consumed fields or invalid minimized values, item count > page_size/20 | `INVALID_UPSTREAM_RESPONSE` |
 | Upstream read > 262144 bytes or minimized output > tool byte bound | `OUTPUT_LIMIT_EXCEEDED` |
 | Caller cancellation | `CANCELLED` |
 
 ## Fixtures and validation evidence
 
-- `fixtures/identity/`: synthetic `/auth/me` responses for both tenants, three non-auditor roles, capability drift (`read_audit:false`, `read_evidence:false`), and a malformed missing-field identity.
-- `fixtures/upstream/`: synthetic `/cases` (both tenants, paged, 21-item overflow), `/cases/{id}` (with emails, quoted injection text, notes, timeline), missing-field detail, and `/audit` raw records (2-event and 23-event truncation). All values are synthetic; no real invoices, secrets or tokens.
-- `fixtures/inputs/`, `fixtures/outputs/`, `fixtures/outputs-negative/`, `fixtures/catalog.json`: positive and negative schema fixtures, decimal-string preservation, byte/item bounds and forbidden-key checks.
-- `fixtures/scenarios.json`: allowed list/summary/audit/truncation and denied cases covering absent/expired/disallowed identity, mismatch, two tenants (`CASE_NOT_FOUND`), audit opt-out default, read_audit/read_evidence denial, malformed IDs, unexpected args, pagination, missing fields, oversize upstream/output, timeout, cancellation, unknown write tool and generic proxy.
+- `fixtures/identity/`: synthetic `/auth/me` responses for demo tenants, a registered non-demo tenant (`globex-manufacturing`), three non-auditor roles, capability drift (`read_audit:false`, `read_evidence:false`), and a malformed missing-field identity.
+- `fixtures/upstream/`: synthetic `/cases` (all three tenants, paged, 21-item overflow), `/cases/{id}` (with emails, quoted injection text, notes, timeline), missing-field detail, citation-section sentinel detail, case-detail audit-authorization variants (`read_audit:false`, missing `allowed_actions`, missing `read_audit`, case mismatch, tenant mismatch), and `/audit` raw records (2-event and 23-event truncation). All values are synthetic; no real invoices, secrets or tokens.
+- `fixtures/inputs/`, `fixtures/outputs/`, `fixtures/outputs-negative/`, `fixtures/catalog.json`: positive and negative schema fixtures (including rejection of a citation `section` field), decimal-string preservation, byte/item bounds and forbidden-key checks.
+- `fixtures/scenarios.json`: allowed list/summary/section-sentinel/non-demo-tenant/audit/truncation and denied cases covering absent/expired/disallowed identity, identity timeout/unavailable typed errors, mismatch, tenants (`CASE_NOT_FOUND`), audit opt-out default, global read_audit/read_evidence denial, case-specific audit authorization absent/mismatch/denied before audit GET, absent registered tenant 404, malformed IDs, unexpected args, pagination, missing fields, oversize upstream/output, timeout, cancellation, unknown write tool and generic proxy.
 - Fixture-only projections in `validate_contract.py` verify minimized outputs mirror the mapping and redact forbidden keys; this is test tooling, not the Wave 2B runtime.
 
 ## Limitations / open items for Wave 2B
 
 - No MCP runtime, package manifest, SDK version pin or package test command is added here; Wave 2B must choose and pin the official SDK/version and exact package test command before implementation. Contract fixtures only model HTTP JSON shape; network/TLS transport and real local API under forced RLS are deferred.
-- `/auth/me` still depends on `get_demo_tenants()`; non-demo tenant access needs a backend directory authority change before use outside seeded tenants.
-- `read_audit` is shared by all roles in v1; auditor identity is enforced only by MCP reading `actor.role` from verified `/me`.
+- `/auth/me` still requires the credential tenant row to exist in `public.tenants` because `get_demo_tenants()` SQL reads all registered tenants; it is not demo-slug restricted, and no backend directory change is needed for registered non-demo tenants.
+- `read_audit` is shared by all roles in v1; auditor identity is enforced only by MCP reading `actor.role` from verified `/me`, while `get_audit_summary` also enforces case-specific `allowed_actions.read_audit` via a pre-audit case detail GET.
 - Audit output returns only first 20 event kinds/times (`truncated=true` when more exist) with no audit pagination; cross-tenant case IDs are indistinguishable from absent ones (`CASE_NOT_FOUND`). `list_cases` deliberately rejects backend-valid `page_size` 21..50 and does not expose variance/SLA/sort filters. No remote transport or production-readiness claim.

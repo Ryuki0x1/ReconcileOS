@@ -1,0 +1,28 @@
+{
+  "tenant": {
+    "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    "slug": "globex-manufacturing",
+    "short_code": "GLOBEX",
+    "name": "Globex Manufacturing (Synthetic Registered Tenant)"
+  },
+  "tenant_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  "tenant_short_code": "GLOBEX",
+  "actor_role": "auditor",
+  "items": [],
+  "total": 0,
+  "page": 1,
+  "page_size": 20,
+  "capabilities": {
+    "read_evidence": true,
+    "read_audit": true,
+    "escalate": false,
+    "approve_post": false,
+    "short_pay": false,
+    "request_credit_memo": false,
+    "edit_tenant_policy": false,
+    "reveal_redacted_span": true,
+    "run_simulator": false,
+    "run_evals": false,
+    "read_scorecard": true
+  }
+}

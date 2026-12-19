@@ -49,6 +49,11 @@
       "path": "backend/app/main.py",
       "sha256": "ec2cb31f6b1e4973c7a855545200be571f50955ad0f99ab6c73ec1b7efdf4f06",
       "symbols": ["DemoGateMiddleware", "app", "healthz", "readyz"]
+    },
+    {
+      "path": "backend/alembic/versions/0001_initial_schema_rls.py",
+      "sha256": "b98e4659887299e3dff6d1304aae2c8984473034c6576aefba5f081ea7bfc7c7",
+      "symbols": ["tenants", "upgrade", "get_demo_tenants"]
     }
   ],
   "auth": {
@@ -69,8 +74,9 @@
       "RECONCILEOS_MCP_TENANT_ID": "required canonical lowercase tenant UUID expected for this process",
       "RECONCILEOS_MCP_AUDIT_ENABLED": "optional; enabled only when exactly 'true'; absent or any other value keeps get_audit_summary disabled"
     },
-    "demo_directory_dependency": "GET /api/v1/auth/me is not blocked by demo_mode and does not require demo_session, but it calls get_demo_tenants() and returns 404 when the token tenant is absent from that directory. Non-demo tenants cannot pass /me identity verification until a backend directory authority exists.",
+    "demo_directory_dependency": "GET /api/v1/auth/me is not blocked by demo_mode and does not require demo_session. It calls get_demo_tenants(), pinned to backend/alembic/versions/0001_initial_schema_rls.py SQL: SELECT t.id, t.slug, t.short_code, t.name FROM public.tenants AS t ORDER BY t.slug. Despite its name, that function reads all registered tenants, not only _DEMO_SLUGS. /me returns 404 only when the credential tenant is absent from public.tenants; registered non-demo tenants pass /me. demo_mode only changes run_simulator/run_evals capability locks and gates demo endpoints.",
     "role_note": "rbac.get_capabilities sets read_audit=true for every role. MCP must require identity.actor.role == 'auditor' independently; read_audit alone never establishes auditor identity.",
+    "audit_case_authorization": "get_audit_summary requires all of: explicit deployment opt-in, verified tenant-bound auditor identity, global capabilities.read_audit === true, and a pre-audit GET /api/v1/cases/{case_id} whose tenant_id equals identity.tenant.id, case_summary.id equals the requested case_id, and allowed_actions.read_audit === true. Missing, mismatched, malformed or false case-specific authorization fails closed with ACCESS_DENIED before any audit GET.",
     "fail_closed": true
   },
   "limits": {
@@ -119,7 +125,7 @@
       "requires_audit_opt_in": false
     },
     "get_audit_summary": {
-      "description": "Read bounded event kinds and times only; disabled unless RECONCILEOS_MCP_AUDIT_ENABLED=true.",
+      "description": "Read bounded event kinds and times only; requires RECONCILEOS_MCP_AUDIT_ENABLED=true, global read_audit, and matching case/tenant case-detail allowed_actions.read_audit=true before audit GET.",
       "upstream": {
         "method": "GET",
         "path": "/api/v1/cases/{case_id}/audit",

@@ -246,6 +246,16 @@ def contains_key(value: Any, key: str) -> bool:
     return False
 
 
+def contains_string(value: Any, needle: str) -> bool:
+    if isinstance(value, str):
+        return needle in value
+    if isinstance(value, dict):
+        return any(contains_string(child, needle) for child in value.values())
+    if isinstance(value, list):
+        return any(contains_string(child, needle) for child in value)
+    return False
+
+
 def require_mapping(value: Any, context: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise UpstreamInvalid(f"{context} must be an object")
@@ -333,7 +343,7 @@ def project_case_summary(output_schema: dict[str, Any], upstream: Any) -> dict[s
         citations.append(
             {
                 key: require_key(citation, key, f"contract_citations[{index}]")
-                for key in ("clause_id", "section", "page_number")
+                for key in ("clause_id", "page_number")
             }
         )
     output = {
@@ -379,6 +389,67 @@ def make_error(contract: dict[str, Any], code: str) -> dict[str, Any]:
     }
 
 
+def _upstream_status_error(contract: dict[str, Any], status: Any) -> str | None:
+    if status == 401:
+        return "ACCESS_EXPIRED"
+    if status == 403:
+        return "ACCESS_DENIED"
+    if status == 404:
+        return "CASE_NOT_FOUND"
+    if isinstance(status, int) and not isinstance(status, bool) and (
+        status == 429 or status >= 500
+    ):
+        return "UPSTREAM_UNAVAILABLE"
+    if status != 200:
+        return "UPSTREAM_UNAVAILABLE"
+    return None
+
+
+def authorize_audit_case(
+    upstream_spec: dict[str, Any],
+    identity: dict[str, Any],
+    args: dict[str, Any],
+    contract: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Model the pre-audit GET /cases/{case_id} authorization gate.
+
+    The audit GET may run only after the case detail proves the same requested
+    case, the verified identity tenant, and allowed_actions.read_audit === true.
+    Absent, mismatched, malformed or false authorization fails closed.
+    """
+    case_detail_spec = upstream_spec.get("case_detail")
+    if not isinstance(case_detail_spec, dict):
+        return make_error(contract, "ACCESS_DENIED")
+    if case_detail_spec.get("timed_out") is True:
+        return make_error(contract, "UPSTREAM_TIMEOUT")
+    if case_detail_spec.get("transport_error") is True:
+        return make_error(contract, "UPSTREAM_UNAVAILABLE")
+    status = case_detail_spec.get("http_status")
+    status_error = _upstream_status_error(contract, status)
+    if status_error is not None:
+        return make_error(contract, status_error)
+    body_ref = case_detail_spec.get("body_fixture")
+    if not isinstance(body_ref, str):
+        return make_error(contract, "INVALID_UPSTREAM_RESPONSE")
+    try:
+        detail = load_json(fixture_path(body_ref))
+    except ContractFailure:
+        return make_error(contract, "INVALID_UPSTREAM_RESPONSE")
+    if not isinstance(detail, dict):
+        return make_error(contract, "INVALID_UPSTREAM_RESPONSE")
+    if detail.get("tenant_id") != identity["tenant"]["id"]:
+        return make_error(contract, "ACCESS_DENIED")
+    summary = detail.get("case_summary")
+    if not isinstance(summary, dict) or summary.get("id") != args.get("case_id"):
+        return make_error(contract, "ACCESS_DENIED")
+    allowed_actions = detail.get("allowed_actions")
+    if not isinstance(allowed_actions, dict):
+        return make_error(contract, "ACCESS_DENIED")
+    if allowed_actions.get("read_audit") is not True:
+        return make_error(contract, "ACCESS_DENIED")
+    return None
+
+
 def evaluate_scenario(
     scenario: dict[str, Any],
     contract: dict[str, Any],
@@ -399,9 +470,17 @@ def evaluate_scenario(
     identity_spec = scenario.get("identity")
     if not isinstance(identity_spec, dict):
         return "denied", make_error(contract, "ACCESS_DENIED")
+    if identity_spec.get("timed_out") is True:
+        return "denied", make_error(contract, "UPSTREAM_TIMEOUT")
+    if identity_spec.get("transport_error") is True:
+        return "denied", make_error(contract, "UPSTREAM_UNAVAILABLE")
     identity_status = identity_spec.get("http_status")
     if identity_status == 401:
         return "denied", make_error(contract, "ACCESS_EXPIRED")
+    if isinstance(identity_status, int) and not isinstance(
+        identity_status, bool
+    ) and (identity_status == 429 or identity_status >= 500):
+        return "denied", make_error(contract, "UPSTREAM_UNAVAILABLE")
     if identity_status != 200:
         return "denied", make_error(contract, "ACCESS_DENIED")
     identity_body_ref = identity_spec.get("body_fixture")
@@ -441,8 +520,14 @@ def evaluate_scenario(
     upstream_spec = scenario.get("upstream")
     if not isinstance(upstream_spec, dict):
         fail(f"scenario {scenario.get('id')} reached upstream validation without upstream fixture")
+    if tool == "get_audit_summary":
+        audit_case_error = authorize_audit_case(upstream_spec, identity, args, contract)
+        if audit_case_error is not None:
+            return "denied", audit_case_error
     if upstream_spec.get("timed_out") is True:
         return "denied", make_error(contract, "UPSTREAM_TIMEOUT")
+    if upstream_spec.get("transport_error") is True:
+        return "denied", make_error(contract, "UPSTREAM_UNAVAILABLE")
     upstream_status = upstream_spec.get("http_status")
     if upstream_status == 401:
         return "denied", make_error(contract, "ACCESS_EXPIRED")
@@ -609,6 +694,12 @@ def main() -> int:
             spec = scenario.get(section)
             if isinstance(spec, dict) and isinstance(spec.get("body_fixture"), str):
                 ref(spec["body_fixture"])
+            if section == "upstream" and isinstance(spec, dict):
+                case_detail = spec.get("case_detail")
+                if isinstance(case_detail, dict) and isinstance(
+                    case_detail.get("body_fixture"), str
+                ):
+                    ref(case_detail["body_fixture"])
         expected = scenario.get("expected")
         check(isinstance(expected, dict), f"scenario {scenario_id} missing expected")
         if isinstance(expected.get("output_fixture"), str):
@@ -642,6 +733,16 @@ def main() -> int:
                 check(
                     contains_key(upstream_body, key),
                     f"scenario {scenario_id} upstream fixture lacks redaction witness key {key!r}",
+                )
+            for sentinel in expected.get("assert_upstream_contains_strings", []):
+                check(
+                    contains_string(upstream_body, sentinel),
+                    f"scenario {scenario_id} upstream fixture lacks sentinel {sentinel!r}",
+                )
+            for sentinel in expected.get("assert_output_excludes_strings", []):
+                check(
+                    not contains_string(payload, sentinel),
+                    f"scenario {scenario_id} output leaked free-text sentinel {sentinel!r}",
                 )
             counts["scenarios_allowed"] += 1
         else:

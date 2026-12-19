@@ -1,0 +1,5 @@
+{
+  "error_code": "UPSTREAM_UNAVAILABLE",
+  "message": "Upstream unavailable",
+  "correlation_id": "synth-cid-0001"
+}

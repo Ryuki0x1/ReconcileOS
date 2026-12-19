@@ -9,6 +9,7 @@
   "positive_identities": [
     {"id": "auditor-acme", "fixture": "fixtures/identity/auditor-acme.json"},
     {"id": "auditor-northstar", "fixture": "fixtures/identity/auditor-northstar.json"},
+    {"id": "auditor-globex-non-demo", "fixture": "fixtures/identity/auditor-globex.json"},
     {"id": "auditor-no-read-audit", "fixture": "fixtures/identity/auditor-no-read-audit.json"},
     {"id": "auditor-no-read-evidence", "fixture": "fixtures/identity/auditor-no-read-evidence.json"},
     {"id": "analyst-acme", "fixture": "fixtures/identity/analyst-acme.json"},
@@ -18,13 +19,15 @@
   "positive_outputs": [
     {"id": "list-cases", "schema": "schemas/list-cases.output.schema.json", "fixture": "fixtures/outputs/list-cases.json", "max_bytes": 16384},
     {"id": "list-cases-northstar", "schema": "schemas/list-cases.output.schema.json", "fixture": "fixtures/outputs/list-cases-northstar.json", "max_bytes": 16384},
+    {"id": "list-cases-globex-non-demo", "schema": "schemas/list-cases.output.schema.json", "fixture": "fixtures/outputs/list-cases-globex.json", "max_bytes": 16384},
     {"id": "get-case-summary", "schema": "schemas/get-case-summary.output.schema.json", "fixture": "fixtures/outputs/get-case-summary.json", "max_bytes": 32768},
     {"id": "get-audit-summary", "schema": "schemas/get-audit-summary.output.schema.json", "fixture": "fixtures/outputs/get-audit-summary.json", "max_bytes": 16384},
     {"id": "get-audit-summary-truncated", "schema": "schemas/get-audit-summary.output.schema.json", "fixture": "fixtures/outputs/get-audit-summary-truncated.json", "max_bytes": 16384},
     {"id": "error-access-expired", "schema": "schemas/error.schema.json", "fixture": "fixtures/outputs/error-access-expired.json", "max_bytes": 2048},
     {"id": "error-access-denied", "schema": "schemas/error.schema.json", "fixture": "fixtures/outputs/error-access-denied.json", "max_bytes": 2048},
     {"id": "error-case-not-found", "schema": "schemas/error.schema.json", "fixture": "fixtures/outputs/error-case-not-found.json", "max_bytes": 2048},
-    {"id": "error-upstream-timeout", "schema": "schemas/error.schema.json", "fixture": "fixtures/outputs/error-upstream-timeout.json", "max_bytes": 2048}
+    {"id": "error-upstream-timeout", "schema": "schemas/error.schema.json", "fixture": "fixtures/outputs/error-upstream-timeout.json", "max_bytes": 2048},
+    {"id": "error-upstream-unavailable", "schema": "schemas/error.schema.json", "fixture": "fixtures/outputs/error-upstream-unavailable.json", "max_bytes": 2048}
   ],
   "negative_schema_cases": [
     {"id": "identity-missing-tenant-short-code", "schema": "schemas/identity-me.response.schema.json", "fixture": "fixtures/identity/auditor-missing-tenant.json"},
@@ -49,6 +52,7 @@
     {"id": "list-cases-output-21-items", "schema": "schemas/list-cases.output.schema.json", "fixture": "fixtures/outputs-negative/list-cases-21-items.json"},
     {"id": "list-cases-output-missing-page", "schema": "schemas/list-cases.output.schema.json", "fixture": "fixtures/outputs-negative/list-cases-missing-page.json"},
     {"id": "get-case-summary-extra-dispute-email", "schema": "schemas/get-case-summary.output.schema.json", "fixture": "fixtures/outputs-negative/get-case-summary-extra-dispute-email.json"},
+    {"id": "get-case-summary-section-field", "schema": "schemas/get-case-summary.output.schema.json", "fixture": "fixtures/outputs-negative/get-case-summary-section-field.json"},
     {"id": "get-case-summary-float-amount", "schema": "schemas/get-case-summary.output.schema.json", "fixture": "fixtures/outputs-negative/get-case-summary-float-amount.json"},
     {"id": "get-audit-summary-raw-reason", "schema": "schemas/get-audit-summary.output.schema.json", "fixture": "fixtures/outputs-negative/get-audit-summary-raw-reason.json"},
     {"id": "error-with-detail", "schema": "schemas/error.schema.json", "fixture": "fixtures/outputs-negative/error-with-detail.json"}
