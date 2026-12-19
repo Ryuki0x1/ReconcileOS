@@ -1,10 +1,29 @@
 /* Shared Button component. Scoped .ros-button namespace keeps these actions
  * independent from legacy .btn utilities while staying on DESIGN.md tokens.
+ * The typed wrapper renders the vendored shadcn/ui Button primitive
+ * (./ui/button.tsx). These rules adapt its shadcn semantic palette to the
+ * ReconcileOS theme tokens so the light desktop lane can retheme it by
+ * changing those tokens, and neutralize upstream utility feedback that
+ * conflicts with the restrained workbench motion and focus contract.
  */
 
 .ros-button {
+  /* shadcn/ui semantic token bridge (light/dark theme aware via app tokens) */
+  --ros-shadcn-background: var(--surface);
+  --ros-shadcn-foreground: var(--text);
+  --ros-shadcn-primary: var(--brand-forest);
+  --ros-shadcn-primary-foreground: var(--on-primary);
+  --ros-shadcn-secondary: var(--surface-raised);
+  --ros-shadcn-secondary-foreground: var(--text);
+  --ros-shadcn-muted: var(--surface-raised);
+  --ros-shadcn-muted-foreground: var(--text-muted);
+  --ros-shadcn-border: var(--control-border);
+  --ros-shadcn-input: var(--control-border);
+  --ros-shadcn-ring: var(--citation);
+  --ros-shadcn-destructive: var(--blocked);
   --ros-button-forest-pressed: #004d30;
   --ros-button-radius: var(--radius-dialog);
+  --tw-ring-shadow: 0 0 #0000;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -15,7 +34,7 @@
   border: 1px solid transparent;
   border-radius: var(--ros-button-radius);
   background-color: transparent;
-  color: var(--text);
+  color: var(--ros-shadcn-foreground);
   font-family: var(--font-ui);
   font-size: 13px;
   line-height: 18px;
@@ -27,6 +46,8 @@
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+  translate: none;
+  opacity: 1;
   transition:
     background-color 140ms ease-out,
     border-color 140ms ease-out,
@@ -70,9 +91,9 @@
 /* Primary: forest fill, mint rule and icon plate, cream label */
 
 .ros-button--primary {
-  background-color: var(--brand-forest);
+  background-color: var(--ros-shadcn-primary);
   border-color: var(--brand-mint-mark);
-  color: var(--on-primary);
+  color: var(--ros-shadcn-primary-foreground);
   box-shadow:
     inset 0 1px 0 rgba(255, 243, 231, 0.16),
     inset 0 -1px 0 rgba(16, 28, 23, 0.42);
@@ -114,9 +135,9 @@
 /* Secondary: neutral outlined control with tone only on interaction */
 
 .ros-button--secondary {
-  background-color: var(--surface);
-  border-color: var(--control-border);
-  color: var(--text);
+  background-color: var(--ros-shadcn-background);
+  border-color: var(--ros-shadcn-border);
+  color: var(--ros-shadcn-foreground);
   box-shadow: inset 0 1px 0 rgba(232, 237, 243, 0.05);
 }
 
@@ -157,7 +178,7 @@
 .ros-button--quiet {
   background-color: transparent;
   border-color: transparent;
-  color: var(--text);
+  color: var(--ros-shadcn-foreground);
   text-decoration: underline;
   text-decoration-color: var(--control-border);
   text-decoration-thickness: 1px;
@@ -189,15 +210,18 @@
 /* Disabled: static neutral cutout with no hover or press response */
 
 .ros-button:disabled {
+  pointer-events: auto;
   cursor: not-allowed;
+  opacity: 1;
+  translate: none;
   box-shadow: none;
 }
 
 .ros-button--primary:disabled,
 .ros-button--secondary:disabled {
-  background-color: var(--surface);
+  background-color: var(--ros-shadcn-background);
   border-color: var(--border);
-  color: var(--text-muted);
+  color: var(--ros-shadcn-muted-foreground);
 }
 
 .ros-button--primary:disabled .ros-button__icon,
@@ -216,7 +240,7 @@
 .ros-button--quiet:disabled {
   background-color: transparent;
   border-color: transparent;
-  color: var(--text-muted);
+  color: var(--ros-shadcn-muted-foreground);
   text-decoration-color: transparent;
 }
 

@@ -1,5 +1,6 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { Button as ShadcnButton } from "./ui/button";
 import "./Button.css";
 
 export type ButtonVariant = "primary" | "secondary" | "quiet";
@@ -19,6 +20,25 @@ const ICON_SIZE: Record<ButtonSize, number> = {
   sm: 14,
   md: 14,
   lg: 16,
+};
+
+const ICON_CLASS: Record<ButtonSize, string> = {
+  sm: "size-3.5",
+  md: "size-3.5",
+  lg: "size-4",
+};
+
+// Map the ReconcileOS action API onto the upstream shadcn/ui Button variants.
+const SHADCN_VARIANT: Record<ButtonVariant, "default" | "outline" | "ghost"> = {
+  primary: "default",
+  secondary: "outline",
+  quiet: "ghost",
+};
+
+const SHADCN_SIZE: Record<ButtonSize, "sm" | "default" | "lg"> = {
+  sm: "sm",
+  md: "default",
+  lg: "lg",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -50,15 +70,21 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     .join(" ");
 
   const iconNode = Icon ? (
-    <span className="ros-button__icon" aria-hidden="true">
-      <Icon size={ICON_SIZE[size]} />
+    <span
+      className="ros-button__icon"
+      data-icon={iconPosition === "start" ? "inline-start" : "inline-end"}
+      aria-hidden="true"
+    >
+      <Icon size={ICON_SIZE[size]} className={ICON_CLASS[size]} />
     </span>
   ) : null;
 
   return (
-    <button
+    <ShadcnButton
       {...rest}
       ref={ref}
+      variant={SHADCN_VARIANT[variant]}
+      size={SHADCN_SIZE[size]}
       type={type}
       className={classes}
       disabled={disabled}
@@ -67,6 +93,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {iconPosition === "start" ? iconNode : null}
       <span className="ros-button__label">{children}</span>
       {iconPosition === "end" ? iconNode : null}
-    </button>
+    </ShadcnButton>
   );
 });
