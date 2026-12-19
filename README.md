@@ -13,8 +13,10 @@
 
 <p align="center">
   <a href="docs/media/reconcileos-promo-22s.mp4">
-    <img alt="ReconcileOS HITL Exception Resolution Workbench showing partial-delivery 3-way match, contract citations, and quarantined prompt injection" src="docs/media/workbench-hero.png" width="100%" />
+    <img alt="ReconcileOS 22-second product walkthrough preview" src="docs/media/reconcileos-promo-preview.gif" width="100%" />
   </a>
+  <br />
+  <sub><em>22-second product walkthrough preview — click to open the full 1080p 60fps video with audio (<a href="docs/media/reconcileos-promo-22s.mp4"><code>reconcileos-promo-22s.mp4</code></a>).</em></sub>
 </p>
 
 <p align="center">
@@ -33,31 +35,24 @@
 
 ---
 
-## 22-Second Product Walkthrough
+## About
 
-<p align="center">
-  <a href="docs/media/reconcileos-promo-22s.mp4">
-    <img alt="ReconcileOS 22-second animated product walkthrough preview" src="docs/media/reconcileos-promo-preview.gif" width="100%" />
-  </a>
-</p>
+Enterprise accounts payable and procurement teams lose hours and leak capital reconciling messy vendor invoices against purchase orders, partial goods receipts, tiered contract clauses, and free-form supplier dispute emails. **ReconcileOS** automates exception intake, evidence retrieval, variance analysis, and ERP write-back without ever handing financial authority to a language model.
 
-<p align="center">
-  <em>Click the preview to open the full 1080p 60fps walkthrough with audio (<a href="docs/media/reconcileos-promo-22s.mp4"><code>reconcileos-promo-22s.mp4</code></a>).</em>
-</p>
+An advisory LangGraph workflow gathers tenant-scoped hybrid `pgvector` + full-text contract citations and drafts structured resolution proposals, while deterministic exact-`Decimal` 3-way match math, tenant policy guardrails, fail-closed prompt-injection quarantine, PostgreSQL 16 Forced Row-Level Security, and human-in-the-loop (`interrupt()`) approvals govern every decision before an idempotent ERP write-back is issued.
 
 ## Product Highlights
 
-| | |
-| :---: | :---: |
-| <img alt="Exact Decimal 3-way match and clause provenance" src="docs/media/feature-3way-match.png" /><br />**Exact Decimal 3-Way Match & Clause Provenance** | <img alt="Fail-closed prompt-injection quarantine shield" src="docs/media/feature-injection-shield.png" /><br />**Fail-Closed Prompt-Injection Quarantine** |
-| <img alt="Zero false approvals and multi-tenant guarantees" src="docs/media/feature-guarantees.png" /><br />**Zero False Approvals & Multi-Tenant Guarantees** | <img alt="Live 16-case Golden Eval Gate scorecard" src="docs/media/evals-scorecard.png" /><br />**Live 16-Case Golden Eval Gate (`16/16 PASS`)** |
+| | | |
+| :---: | :---: | :---: |
+| <img alt="Exact Decimal 3-way match and clause provenance" src="docs/media/feature-3way-match.png" /><br />**Exact Decimal 3-Way Match & Clause Provenance** | <img alt="Fail-closed prompt-injection quarantine shield" src="docs/media/feature-injection-shield.png" /><br />**Fail-Closed Prompt-Injection Quarantine** | <img alt="Zero false approvals and multi-tenant guarantees" src="docs/media/feature-guarantees.png" /><br />**Zero False Approvals & Multi-Tenant Guarantees** |
 
 <details>
-<summary><strong>More live Workbench views (Tenant Policy Guardrails)</strong></summary>
+<summary><strong>Live Workbench UI screenshots (Golden Eval Gate &amp; Tenant Policy Guardrails)</strong></summary>
 
-<p align="center">
-  <img alt="ReconcileOS Tenant Policy Guardrails view showing role-gated policy thresholds and locked server invariants" src="docs/media/policy-guardrails.png" width="100%" />
-</p>
+| | |
+| :---: | :---: |
+| <img alt="Live 16-case Golden Eval Gate scorecard" src="docs/media/evals-scorecard.png" /><br />**Live 16-Case Golden Eval Gate (`16/16 PASS`)** | <img alt="ReconcileOS Tenant Policy Guardrails view showing role-gated policy thresholds and locked server invariants" src="docs/media/policy-guardrails.png" /><br />**Role-Gated Tenant Policy Guardrails** |
 
 </details>
 
