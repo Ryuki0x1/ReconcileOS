@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reconcileos-mcp"
+version = "0.1.0"
+description = "Optional read-only stdio MCP server for ReconcileOS (Phase 4 Wave 2B)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "anyio==4.16.0",
+  "httpx2==2.18.1",
+  "jsonschema==4.26.0",
+  "mcp==2.4.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "mypy==2.4.1",
+  "pytest==9.2.0",
+  "ruff==0.17.7",
+  "types-jsonschema==4.26.0.20261006",
+]
+
+[project.scripts]
+reconcileos-mcp = "reconcileos_mcp.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["reconcileos_mcp*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [".venv", "contracts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP", "S"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/*" = ["S105", "S106", "S108", "S311"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = ["src"]
+files = ["src"]
+exclude = ["\\.venv"]
