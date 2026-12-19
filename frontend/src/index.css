@@ -1161,6 +1161,40 @@ select.field-input {
   }
 }
 
+@media (min-width: 1440px) and (max-height: 599.98px) {
+  html {
+    scroll-padding-top: var(--shell-sticky-height, 48px);
+  }
+
+  .shell-sticky-bar {
+    display: contents;
+  }
+
+  .shell-nav-row {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+
+  .session-context-summary,
+  .session-context-compact-only {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+  }
+
+  .shell-details-panel {
+    max-height: calc(100vh - 56px);
+    overflow-y: auto;
+  }
+
+  .shell-details-panel .shell-details-grid {
+    grid-template-columns: repeat(2, minmax(96px, max-content) minmax(0, 1fr));
+    gap: 4px 16px;
+  }
+}
+
 @media (max-width: 1024px) {
   .shell-header {
     align-items: center;

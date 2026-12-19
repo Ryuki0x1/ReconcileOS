@@ -409,7 +409,7 @@ export function EvidencePanel({
     ) : null;
 
   return (
-    <section className="section-card" aria-labelledby="evidence-heading">
+    <section id="evidence-panel" className="section-card" aria-labelledby="evidence-heading">
       <div className="section-heading-row">
         <h2 id="evidence-heading">Evidence</h2>
         <span className="small muted">Untrusted vendor text is always labeled and quarantined</span>

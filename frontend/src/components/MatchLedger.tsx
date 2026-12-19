@@ -22,7 +22,7 @@ interface MatchLedgerProps {
   detail: CaseDetailResponse;
   selectedLineId: string | null;
   onSelectLine: (lineId: string) => void;
-  onOpenCitation: (line: LedgerLineResponse) => void;
+  onOpenCitation: (line: LedgerLineResponse, origin?: HTMLButtonElement | null) => void;
 }
 
 const CASE_STATUS_LABELS: Record<CaseStatus, string> = {
@@ -392,7 +392,7 @@ export function MatchLedger({
   };
 
   return (
-    <section className="section-card ml-card" aria-labelledby="case-heading">
+    <section id="ledger-section" className="section-card ml-card" aria-labelledby="case-heading">
       <div className="ml-header">
         <div className="ml-title-row">
           <h1 id="case-heading" className="ml-title">
@@ -645,7 +645,9 @@ export function MatchLedger({
       </details>
 
       <div className="ml-table-header">
-        <h2 className="ml-section-heading">Three-way match ledger</h2>
+        <h2 id="ledger-heading" tabIndex={-1} className="ml-section-heading">
+          Three-way match ledger
+        </h2>
         <span className="small muted">
           Select a line to link Invoice, Legacy ERP PO, Goods Receipt and contract clause evidence.
         </span>
@@ -809,6 +811,7 @@ export function MatchLedger({
                           <button
                             type="button"
                             id={`line-inspect-${line.line_id}`}
+                            data-line-id={line.line_id}
                             className="btn btn-quiet btn-small ml-inspect-btn"
                             aria-pressed={selected}
                             aria-label={`Inspect variance ${line.line_id}`}
@@ -1022,9 +1025,11 @@ export function MatchLedger({
                               </span>
                               <button
                                 type="button"
+                                id={`line-citation-${line.line_id}`}
+                                data-line-id={line.line_id}
                                 className="link-button ml-citation-btn"
                                 aria-label={`Open source citation for ${line.line_id}`}
-                                onClick={() => onOpenCitation(line)}
+                                onClick={(event) => onOpenCitation(line, event.currentTarget)}
                               >
                                 Open source citation
                               </button>

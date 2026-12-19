@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import {
   ChevronDown,
   ChevronLeft,
@@ -146,8 +152,10 @@ export function QueuePanel({
   const rowRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const focusedIndexRef = useRef<number | null>(null);
   const focusedCaseIdRef = useRef<string | null>(null);
+  const rowFocusActiveRef = useRef<boolean>(false);
   const filterToggleRef = useRef<HTMLButtonElement | null>(null);
   const filtersPanelRef = useRef<HTMLDivElement | null>(null);
+  const emptyClearFiltersRef = useRef<HTMLButtonElement | null>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -189,12 +197,65 @@ export function QueuePanel({
     return parts;
   }, [filters]);
 
-  // Keep j/k focus tracking bounded when filtering or refreshing shrinks/reorders items.
+  // Track whether focus is currently on a queue row so refresh/filter focus
+  // restoration never steals focus from shell, ledger, inputs, or drawer controls.
   useEffect(() => {
+    const handleFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      const list = listRef.current;
+      if (
+        list &&
+        target instanceof Element &&
+        list.contains(target) &&
+        target.closest("a[data-case-id]")
+      ) {
+        rowFocusActiveRef.current = true;
+        return;
+      }
+      rowFocusActiveRef.current = false;
+    };
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      const list = listRef.current;
+      if (!list || !(target instanceof Node) || !list.contains(target)) {
+        rowFocusActiveRef.current = false;
+      }
+    };
+    document.addEventListener("focusin", handleFocusIn, true);
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    return () => {
+      document.removeEventListener("focusin", handleFocusIn, true);
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+    };
+  }, []);
+
+  // Keep j/k focus tracking bounded when filtering or refreshing shrinks/reorders items,
+  // and restore focus only when the previously focused row actually disappears while focused.
+  useEffect(() => {
+    if ((loading && !data) || validationError) {
+      return;
+    }
+    const active = document.activeElement;
+    const focusLost =
+      !active ||
+      active === document.body ||
+      active === document.documentElement ||
+      !document.contains(active);
+
     if (items.length === 0) {
+      const hadActiveRowFocus = rowFocusActiveRef.current && focusedCaseIdRef.current !== null;
       focusedIndexRef.current = null;
       focusedCaseIdRef.current = null;
+      rowFocusActiveRef.current = false;
       setFocusedIndex(null);
+      if (hadActiveRowFocus && focusLost) {
+        const candidates = [emptyClearFiltersRef.current, filterToggleRef.current];
+        const fallback = candidates.find(
+          (node): node is HTMLButtonElement =>
+            node !== null && !node.disabled && node.getClientRects().length > 0,
+        );
+        fallback?.focus();
+      }
       return;
     }
     const previousCaseId = focusedCaseIdRef.current;
@@ -211,93 +272,95 @@ export function QueuePanel({
     }
     if (previousIndex !== null) {
       const clamped = Math.min(items.length - 1, Math.max(0, previousIndex));
+      const targetItem = items[clamped];
       focusedIndexRef.current = clamped;
-      focusedCaseIdRef.current = items[clamped].id;
+      focusedCaseIdRef.current = targetItem.id;
       if (clamped !== previousIndex) {
         setFocusedIndex(clamped);
       }
+      if (rowFocusActiveRef.current && focusLost) {
+        rowRefs.current[targetItem.id]?.focus();
+      }
     }
-  }, [items]);
+  }, [items, data, loading, validationError]);
 
-  useEffect(() => {
-    if (!allowKeyboardShortcuts) {
+  const handleListKeyDown = (event: ReactKeyboardEvent<HTMLUListElement>) => {
+    if (
+      !allowKeyboardShortcuts ||
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
+    ) {
       return;
     }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        event.isComposing
-      ) {
+    if (document.querySelector('[role="dialog"][aria-modal="true"]')) {
+      return;
+    }
+    if (isEditableTarget(event.target)) {
+      return;
+    }
+    const rowLink =
+      event.target instanceof Element ? event.target.closest("a[data-case-id]") : null;
+    if (
+      !(rowLink instanceof HTMLAnchorElement) ||
+      !listRef.current?.contains(rowLink) ||
+      document.activeElement !== rowLink
+    ) {
+      return;
+    }
+    if (event.key === "j" || event.key === "k") {
+      if (items.length === 0) {
         return;
       }
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) {
-        return;
+      event.preventDefault();
+      const maxIndex = items.length - 1;
+      const currentCaseId = rowLink.getAttribute("data-case-id");
+      const matchedIndex = currentCaseId
+        ? items.findIndex((item) => item.id === currentCaseId)
+        : -1;
+      const rawPrevious = matchedIndex >= 0 ? matchedIndex : focusedIndexRef.current;
+      const previous =
+        rawPrevious === null ? 0 : Math.min(maxIndex, Math.max(0, rawPrevious));
+      const nextIndex =
+        event.key === "j"
+          ? Math.min(maxIndex, previous + 1)
+          : Math.max(0, previous - 1);
+      const nextItem = items[nextIndex];
+      focusedIndexRef.current = nextIndex;
+      focusedCaseIdRef.current = nextItem ? nextItem.id : null;
+      rowFocusActiveRef.current = Boolean(nextItem);
+      setFocusedIndex(nextIndex);
+      if (nextItem) {
+        rowRefs.current[nextItem.id]?.focus();
       }
-      if (isEditableTarget(event.target)) {
-        return;
-      }
-      if (event.key === "j" || event.key === "k") {
-        if (items.length === 0) {
-          return;
-        }
-        event.preventDefault();
-        const maxIndex = items.length - 1;
-        const rawPrevious = focusedIndexRef.current;
-        const previous =
-          rawPrevious === null ? null : Math.min(maxIndex, Math.max(0, rawPrevious));
-        const nextIndex =
-          event.key === "j"
-            ? previous === null
-              ? 0
-              : Math.min(maxIndex, previous + 1)
-            : previous === null
-              ? 0
-              : Math.max(0, previous - 1);
-        const nextItem = items[nextIndex];
-        focusedIndexRef.current = nextIndex;
-        focusedCaseIdRef.current = nextItem ? nextItem.id : null;
-        setFocusedIndex(nextIndex);
-        if (nextItem) {
-          rowRefs.current[nextItem.id]?.focus();
-        }
-        return;
-      }
-      if (event.key === "Enter") {
-        const active = document.activeElement;
-        if (active instanceof HTMLElement && listRef.current?.contains(active)) {
-          event.preventDefault();
-          const caseId = active.getAttribute("data-case-id");
-          if (caseId) {
-            onSelectCase(caseId);
-          }
-        }
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [allowKeyboardShortcuts, items, onSelectCase]);
+    }
+  };
 
   // Capture Escape before document-level modal listeners so closing expanded
-  // filters inside the mobile queue drawer does not dismiss the drawer itself.
+  // filters (from either the trigger or inside the panel) inside the mobile
+  // queue drawer does not dismiss the drawer itself.
   useEffect(() => {
     if (!filtersOpen) {
       return;
     }
     const handleEscapeCapture = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") {
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) {
         return;
       }
+      const toggle = filterToggleRef.current;
       const panel = filtersPanelRef.current;
       const target = event.target;
-      if (panel && target instanceof Node && panel.contains(target)) {
+      const inToggle = Boolean(toggle && target instanceof Node && toggle.contains(target));
+      const inPanel = Boolean(panel && target instanceof Node && panel.contains(target));
+      if (inToggle || inPanel) {
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
         setFiltersOpen(false);
-        filterToggleRef.current?.focus();
+        toggle?.focus();
       }
     };
     window.addEventListener("keydown", handleEscapeCapture, true);
@@ -582,7 +645,12 @@ export function QueuePanel({
                 Adjust the status, variance, SLA or injection filters, or clear them to see all
                 tenant cases.
               </p>
-              <button type="button" className="btn btn-secondary" onClick={queue.clearFilters}>
+              <button
+                ref={emptyClearFiltersRef}
+                type="button"
+                className="btn btn-secondary"
+                onClick={queue.clearFilters}
+              >
                 Clear filters
               </button>
             </>
@@ -597,7 +665,12 @@ export function QueuePanel({
         </div>
       ) : data ? (
         <>
-          <ul className="queue-list" ref={listRef} aria-label="Exception cases">
+          <ul
+            className="queue-list"
+            ref={listRef}
+            aria-label="Exception cases"
+            onKeyDown={handleListKeyDown}
+          >
             {items.map((item, index) => {
               const selected = selectedCaseId === item.id;
               const focused = focusedIndex === index;
@@ -614,7 +687,11 @@ export function QueuePanel({
                 <li key={item.id} className="queue-row">
                   <a
                     ref={(node) => {
-                      rowRefs.current[item.id] = node;
+                      if (node) {
+                        rowRefs.current[item.id] = node;
+                      } else {
+                        delete rowRefs.current[item.id];
+                      }
                     }}
                     href={`/workbench?case=${encodeURIComponent(item.id)}`}
                     className="qp-row-link"
@@ -628,6 +705,7 @@ export function QueuePanel({
                     onFocus={() => {
                       focusedIndexRef.current = index;
                       focusedCaseIdRef.current = item.id;
+                      rowFocusActiveRef.current = true;
                       setFocusedIndex(index);
                     }}
                   >

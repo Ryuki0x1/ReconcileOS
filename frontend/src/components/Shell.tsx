@@ -104,6 +104,7 @@ export function Shell({
   const simInFlightRef = useRef(false);
   const mountedRef = useRef(true);
   const stickyBarRef = useRef<HTMLDivElement | null>(null);
+  const navRowRef = useRef<HTMLDivElement | null>(null);
   const controlsToggleRef = useRef<HTMLButtonElement | null>(null);
   const controlsPanelRef = useRef<HTMLDivElement | null>(null);
   const tenantSelectRef = useRef<HTMLSelectElement | null>(null);
@@ -178,28 +179,47 @@ export function Shell({
   }, [isCompactViewport, demoControlsOpen]);
 
   useEffect(() => {
-    const node = stickyBarRef.current;
-    if (!node || typeof document === "undefined") {
+    const stickyBar = stickyBarRef.current;
+    const navRow = navRowRef.current;
+    if ((!stickyBar && !navRow) || typeof document === "undefined") {
       return;
     }
     const root = document.documentElement;
     const updateStickyHeight = () => {
-      const height = Math.ceil(node.getBoundingClientRect().height);
+      const candidates = [stickyBar, navRow];
+      let activeSticky: HTMLElement | null = null;
+      for (const el of candidates) {
+        if (el && window.getComputedStyle(el).position === "sticky") {
+          activeSticky = el;
+          break;
+        }
+      }
+      if (!activeSticky) {
+        root.style.removeProperty("--shell-sticky-height");
+        return;
+      }
+      const height = Math.ceil(activeSticky.getBoundingClientRect().height);
       if (height > 0) {
-        root.style.setProperty("--shell-sticky-height", `${height + 8}px`);
+        const maxPadding = Math.max(48, Math.floor(window.innerHeight * 0.45));
+        root.style.setProperty("--shell-sticky-height", `${Math.min(height + 8, maxPadding)}px`);
+      } else {
+        root.style.removeProperty("--shell-sticky-height");
       }
     };
     updateStickyHeight();
-    if (typeof ResizeObserver === "function") {
-      const observer = new ResizeObserver(updateStickyHeight);
-      observer.observe(node);
-      return () => {
-        observer.disconnect();
-        root.style.removeProperty("--shell-sticky-height");
-      };
+    const observer =
+      typeof ResizeObserver === "function" ? new ResizeObserver(updateStickyHeight) : null;
+    if (observer) {
+      if (stickyBar) {
+        observer.observe(stickyBar);
+      }
+      if (navRow) {
+        observer.observe(navRow);
+      }
     }
     window.addEventListener("resize", updateStickyHeight);
     return () => {
+      observer?.disconnect();
       window.removeEventListener("resize", updateStickyHeight);
       root.style.removeProperty("--shell-sticky-height");
     };
@@ -503,7 +523,7 @@ export function Shell({
         </div>
       </header>
 
-      <div className="shell-nav-row" onKeyDown={handleSessionDetailsKeyDown}>
+      <div ref={navRowRef} className="shell-nav-row" onKeyDown={handleSessionDetailsKeyDown}>
         <div className="shell-nav-main">
           <nav className="primary-nav" aria-label="Primary">
             {PRIMARY_ROUTES.map((item) => (
