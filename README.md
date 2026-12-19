@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/logo-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/media/logo-light.svg" />
-    <img alt="ReconcileOS" src="docs/media/logo-light.svg" width="320" />
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/reconcileos-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/media/reconcileos-light.svg" />
+    <img alt="ReconcileOS" src="docs/media/reconcileos-light.svg" width="320" />
   </picture>
 </p>
 
