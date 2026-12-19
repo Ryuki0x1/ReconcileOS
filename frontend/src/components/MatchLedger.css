@@ -399,19 +399,19 @@
   border-left: 2px solid var(--control-border);
 }
 
-.ml-group-invoice {
+.ml-table thead .ml-group-invoice {
   border-top: 2px solid var(--border);
 }
 
-.ml-group-po {
+.ml-table thead .ml-group-po {
   border-top: 2px solid var(--control-border);
 }
 
-.ml-group-receipt {
+.ml-table thead .ml-group-receipt {
   border-top: 2px solid var(--verified);
 }
 
-.ml-group-delta {
+.ml-table thead .ml-group-delta {
   border-top: 2px solid var(--review);
 }
 
@@ -445,6 +445,15 @@
   line-height: 20px;
   text-align: right;
   white-space: nowrap;
+}
+
+.ml-mobile-group-label,
+.ml-cell-label {
+  display: none;
+}
+
+.ml-cell-value {
+  display: block;
 }
 
 .ml-table tfoot th,
@@ -723,8 +732,274 @@
     line-height: 28px;
   }
 
+  .ml-scroll-hint {
+    display: none;
+  }
+
   .ml-table-scroll {
+    overflow-x: visible;
+    overflow-y: visible;
     max-height: none;
+    border: 0;
+    background: transparent;
+  }
+
+  .ml-table {
+    position: relative;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    border: 0;
+  }
+
+  .ml-table caption {
+    display: block;
+    width: 100%;
+    margin-bottom: var(--space-3, 12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm, 2px);
+  }
+
+  /* Keep header cells in the accessibility tree for explicit headers= references. */
+  .ml-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .ml-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3, 12px);
+  }
+
+  .ml-table tbody tr {
+    display: block;
+    min-width: 0;
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-sm, 2px);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .ml-table tbody tr.ml-row-selected {
+    border-color: var(--citation);
+    box-shadow: 0 0 0 1px var(--citation);
+  }
+
+  .ml-table tbody th {
+    display: block;
+    width: 100%;
+    padding: var(--space-3, 12px);
+    border-right: 0;
+    border-bottom: 1px solid var(--control-border);
+    background: var(--surface-raised);
+  }
+
+  .ml-table tbody tr.ml-row-selected th {
+    box-shadow: inset 3px 0 0 var(--citation);
+  }
+
+  .ml-line-meta {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+  }
+
+  .ml-line-unit {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .ml-table tbody td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px var(--space-3, 12px);
+    width: 100%;
+    min-height: 0;
+    padding: 6px var(--space-3, 12px);
+    border-right: 0;
+    border-left: 0;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .ml-table tbody td.ml-group-start {
+    padding-top: var(--space-2, 8px);
+    border-left: 0;
+    border-top: 2px solid var(--control-border);
+  }
+
+  .ml-table tbody td.ml-group-invoice {
+    border-top-color: var(--border);
+  }
+
+  .ml-table tbody td.ml-group-po {
+    border-top-color: var(--control-border);
+  }
+
+  .ml-table tbody td.ml-group-receipt {
+    border-top-color: var(--verified);
+  }
+
+  .ml-table tbody td.ml-group-delta {
+    border-top-color: var(--review);
+  }
+
+  .ml-table tbody tr td:last-child {
+    border-bottom: 0;
+  }
+
+  .ml-table tbody td.ml-cell-empty {
+    display: block;
+    padding: var(--space-3, 12px);
+    border-bottom: 0;
+  }
+
+  .ml-table tbody tr.ml-row-selected td.ml-cell-linked {
+    box-shadow: inset 0 0 0 2px var(--citation);
+    background: var(--surface-raised);
+  }
+
+  .ml-table tbody tr.ml-row-selected td.ml-cell-delta {
+    box-shadow: none;
+    background: var(--surface-raised);
+  }
+
+  .ml-table .ml-num {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .ml-mobile-group-label {
+    display: block;
+    flex: 1 1 100%;
+    margin-bottom: 2px;
+    font-family: var(--font-ui);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--text);
+    text-align: left;
+  }
+
+  .ml-cell-label {
+    display: block;
+    flex: 0 1 auto;
+    font-family: var(--font-ui);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+    color: var(--text-muted);
+    text-align: left;
+  }
+
+  .ml-cell-value {
+    flex: 0 1 auto;
+    margin-left: auto;
+    min-width: 0;
+    max-width: 100%;
+    text-align: right;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .ml-cell-verdict .ml-cell-value {
+    flex: 1 1 100%;
+    margin-left: 0;
+    text-align: left;
+  }
+
+  .ml-verdict {
+    min-width: 0;
+    width: 100%;
+    margin-top: 2px;
+  }
+
+  .ml-verdict .badge {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-width: 100%;
+  }
+
+  .ml-delta-note {
+    white-space: normal;
+    text-align: right;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .ml-table tfoot {
+    display: block;
+    margin-top: var(--space-3, 12px);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-sm, 2px);
+    background: var(--surface-raised);
+    overflow: hidden;
+  }
+
+  .ml-table tfoot tr {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1, 4px);
+    min-width: 0;
+    padding: 10px var(--space-3, 12px);
+    border-top: 1px solid var(--control-border);
+  }
+
+  .ml-table tfoot tr:first-child {
+    border-top: 0;
+  }
+
+  .ml-table tfoot tr.ml-tfoot-variance {
+    border-top: 2px solid var(--review);
+  }
+
+  .ml-table tfoot th,
+  .ml-table tfoot td {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .ml-table tfoot th {
+    font-size: 13px;
+    line-height: 18px;
+    text-align: left;
+  }
+
+  .ml-table tfoot td {
+    text-align: right;
+  }
+
+  .ml-tfoot-note {
+    margin-top: 2px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .ml-inspect-btn,
+  .ml-citation-btn {
+    max-width: 100%;
   }
 }
 

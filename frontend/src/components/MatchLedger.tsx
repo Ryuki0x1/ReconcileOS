@@ -1,3 +1,4 @@
+import { useId } from "react";
 import {
   Check,
   FileText,
@@ -234,6 +235,28 @@ export function MatchLedger({
   onSelectLine,
   onOpenCitation,
 }: MatchLedgerProps) {
+  const idPrefix = useId();
+  const grpLineId = `${idPrefix}-grp-line`;
+  const grpInvoiceId = `${idPrefix}-grp-invoice`;
+  const grpPoId = `${idPrefix}-grp-po`;
+  const grpReceiptId = `${idPrefix}-grp-receipt`;
+  const grpDeltaId = `${idPrefix}-grp-delta`;
+  const colInvQtyId = `${idPrefix}-inv-qty`;
+  const colInvPriceId = `${idPrefix}-inv-price`;
+  const colInvAmtId = `${idPrefix}-inv-amt`;
+  const colPoQtyId = `${idPrefix}-po-qty`;
+  const colPoPriceId = `${idPrefix}-po-price`;
+  const colPoAmtId = `${idPrefix}-po-amt`;
+  const colRcptQtyId = `${idPrefix}-rcpt-qty`;
+  const colRcptAmtId = `${idPrefix}-rcpt-amt`;
+  const colDeltaPricePctId = `${idPrefix}-delta-price-pct`;
+  const colDeltaAmtId = `${idPrefix}-delta-amt`;
+  const colDeltaQtyId = `${idPrefix}-delta-qty`;
+  const colDeltaVerdictId = `${idPrefix}-delta-verdict`;
+  const tfootInvId = `${idPrefix}-tfoot-inv`;
+  const tfootMatchedId = `${idPrefix}-tfoot-matched`;
+  const tfootVarianceId = `${idPrefix}-tfoot-variance`;
+
   const summary = detail.case_summary;
   const currency = summary.currency;
   const providerLabel =
@@ -462,52 +485,104 @@ export function MatchLedger({
         aria-label="Three-way match ledger table, scrolls horizontally"
         tabIndex={0}
       >
-        <table className="ml-table">
+        <table className="ml-table" role="table">
           <caption>
             Three-way match ledger for invoice {summary.external_invoice_id} ({currency}). Exact
             server decimal strings are shown without client-side recalculation. Unavailable or
             missing evidence is never treated as zero or matched; matched payable is separate from
             ERP posting.
           </caption>
-          <thead>
-            <tr className="ml-group-row">
-              <th rowSpan={2} scope="col" className="ml-left">
+          <thead role="rowgroup">
+            <tr className="ml-group-row" role="row">
+              <th
+                id={grpLineId}
+                rowSpan={2}
+                scope="col"
+                role="columnheader"
+                className="ml-left"
+              >
                 Line / item / unit
               </th>
-              <th colSpan={3} scope="colgroup" className="ml-group-start ml-group-invoice">
+              <th
+                id={grpInvoiceId}
+                colSpan={3}
+                scope="colgroup"
+                role="columnheader"
+                className="ml-group-start ml-group-invoice"
+              >
                 Invoice (billed)
               </th>
-              <th colSpan={3} scope="colgroup" className="ml-group-start ml-group-po">
+              <th
+                id={grpPoId}
+                colSpan={3}
+                scope="colgroup"
+                role="columnheader"
+                className="ml-group-start ml-group-po"
+              >
                 Legacy ERP PO (ordered)
               </th>
-              <th colSpan={2} scope="colgroup" className="ml-group-start ml-group-receipt">
+              <th
+                id={grpReceiptId}
+                colSpan={2}
+                scope="colgroup"
+                role="columnheader"
+                className="ml-group-start ml-group-receipt"
+              >
                 Goods Receipt (arrived)
               </th>
-              <th colSpan={4} scope="colgroup" className="ml-group-start ml-group-delta">
+              <th
+                id={grpDeltaId}
+                colSpan={4}
+                scope="colgroup"
+                role="columnheader"
+                className="ml-group-start ml-group-delta"
+              >
                 Deltas &amp; Verdict
               </th>
             </tr>
-            <tr>
-              <th scope="col" className="ml-group-start">Qty</th>
-              <th scope="col">Unit price</th>
-              <th scope="col">Amount</th>
-              <th scope="col" className="ml-group-start">Qty</th>
-              <th scope="col">Unit price</th>
-              <th scope="col">Amount</th>
-              <th scope="col" className="ml-group-start">Qty</th>
-              <th scope="col">Amount</th>
-              <th scope="col" className="ml-group-start">Unit price %</th>
-              <th scope="col">Amount delta</th>
-              <th scope="col">Received qty delta</th>
-              <th scope="col" className="ml-left">
+            <tr role="row">
+              <th id={colInvQtyId} scope="col" role="columnheader" className="ml-group-start">
+                Qty
+              </th>
+              <th id={colInvPriceId} scope="col" role="columnheader">
+                Unit price
+              </th>
+              <th id={colInvAmtId} scope="col" role="columnheader">
+                Amount
+              </th>
+              <th id={colPoQtyId} scope="col" role="columnheader" className="ml-group-start">
+                Qty
+              </th>
+              <th id={colPoPriceId} scope="col" role="columnheader">
+                Unit price
+              </th>
+              <th id={colPoAmtId} scope="col" role="columnheader">
+                Amount
+              </th>
+              <th id={colRcptQtyId} scope="col" role="columnheader" className="ml-group-start">
+                Qty
+              </th>
+              <th id={colRcptAmtId} scope="col" role="columnheader">
+                Amount
+              </th>
+              <th id={colDeltaPricePctId} scope="col" role="columnheader" className="ml-group-start">
+                Unit price %
+              </th>
+              <th id={colDeltaAmtId} scope="col" role="columnheader">
+                Amount delta
+              </th>
+              <th id={colDeltaQtyId} scope="col" role="columnheader">
+                Received qty delta
+              </th>
+              <th id={colDeltaVerdictId} scope="col" role="columnheader" className="ml-left">
                 Verdict &amp; clause
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {detail.ledger_lines.length === 0 ? (
-              <tr>
-                <td colSpan={13} className="ml-left">
+              <tr role="row" className="ml-row-empty">
+                <td colSpan={13} role="cell" className="ml-left ml-cell-empty">
                   <div className="empty-state">
                     <h3>Ledger evidence unavailable</h3>
                     <p className="small muted">
@@ -518,20 +593,28 @@ export function MatchLedger({
                 </td>
               </tr>
             ) : (
-              detail.ledger_lines.map((line) => {
+              detail.ledger_lines.map((line, lineIndex) => {
                 const selected = selectedLineId === line.line_id;
                 const linkedCell = selected ? " ml-cell-linked" : "";
                 const deltaCell = selected ? " ml-cell-delta" : "";
                 const rowClass = selected ? "ml-row-selected" : undefined;
                 const qtyNote = getLineQtyDeltaNote(line);
+                const rowHeaderId = `${idPrefix}-row-${lineIndex}`;
 
                 return (
                   <tr
                     key={line.line_id}
+                    role="row"
                     className={rowClass}
                     data-selected={selected ? "true" : undefined}
                   >
-                    <th scope="row" className="ml-left">
+                    <th
+                      id={rowHeaderId}
+                      scope="row"
+                      role="rowheader"
+                      headers={grpLineId}
+                      className="ml-left"
+                    >
                       <div className="ml-line-meta">
                         <div className="ml-line-id-row">
                           <span className="ml-line-id">{line.line_id}</span>
@@ -563,108 +646,226 @@ export function MatchLedger({
                         </div>
                       </div>
                     </th>
-                    <td className={`ml-num ml-group-start${deltaCell}`}>
-                      {formatDecimalString(line.invoice_qty)}
+                    <td
+                      role="cell"
+                      headers={`${rowHeaderId} ${grpInvoiceId} ${colInvQtyId}`}
+                      className={`ml-num ml-group-start ml-group-invoice${deltaCell}`}
+                    >
+                      <span className="ml-mobile-group-label" aria-hidden="true">
+                        Invoice (billed)
+                      </span>
+                      <span className="ml-cell-label" aria-hidden="true">
+                        Qty
+                      </span>
+                      <span className="ml-cell-value">{formatDecimalString(line.invoice_qty)}</span>
                     </td>
-                    <td className={`ml-num${deltaCell}`}>
-                      {formatDecimalString(line.invoice_unit_price)}
+                    <td
+                      role="cell"
+                      headers={`${rowHeaderId} ${grpInvoiceId} ${colInvPriceId}`}
+                      className={`ml-num${deltaCell}`}
+                    >
+                      <span className="ml-cell-label" aria-hidden="true">
+                        Unit price
+                      </span>
+                      <span className="ml-cell-value">
+                        {formatDecimalString(line.invoice_unit_price)}
+                      </span>
                     </td>
-                    <td className={`ml-num${linkedCell}`}>
-                      {formatDecimalString(line.invoice_amount)}
+                    <td
+                      role="cell"
+                      headers={`${rowHeaderId} ${grpInvoiceId} ${colInvAmtId}`}
+                      className={`ml-num${linkedCell}`}
+                    >
+                      <span className="ml-cell-label" aria-hidden="true">
+                        Amount
+                      </span>
+                      <span className="ml-cell-value">
+                        {formatDecimalString(line.invoice_amount)}
+                      </span>
                     </td>
-                    <td className={`ml-num ml-group-start${deltaCell}`}>
-                      {line.po_qty === null ? renderMissingPo(line) : formatDecimalString(line.po_qty)}
+                    <td
+                      role="cell"
+                      headers={`${rowHeaderId} ${grpPoId} ${colPoQtyId}`}
+                      className={`ml-num ml-group-start ml-group-po${deltaCell}`}
+                    >
+                      <span className="ml-mobile-group-label" aria-hidden="true">
+                        Legacy ERP PO (ordered)
+                      </span>
+                      <span className="ml-cell-label" aria-hidden="true">
+                        Qty
+                      </span>
+                      <span className="ml-cell-value">
+                        {line.po_qty === null ? renderMissingPo(line) : formatDecimalString(line.po_qty)}
+                      </span>
                     </td>
-                    <td className={`ml-num${deltaCell}`}>
-                      {line.po_unit_price === null
-                        ? renderMissingPo(line)
-                        : formatDecimalString(line.po_unit_price)}
+                    <td
+                      role="cell"
+                      headers={`${rowHeaderId} ${grpPoId} ${colPoPriceId}`}
+                      className={`ml-num${deltaCell}`}
+                    >
+                      <span className="ml-cell-label" aria-hidden="true">
+                        Unit price
+                      </span>
+                      <span className="ml-cell-value">
+                        {line.po_unit_price === null
+                          ? renderMissingPo(line)
+                          : formatDecimalString(line.po_unit_price)}
+                      </span>
                     </td>
-                    <td className={`ml-num${linkedCell}`}>
-                      {line.po_amount === null
-                        ? renderMissingPo(line)
-                        : formatDecimalString(line.po_amount)}
+                    <td
+                      role="cell"
+                      headers={`${rowHeaderId} ${grpPoId} ${colPoAmtId}`}
+                      className={`ml-num${linkedCell}`}
+                    >
+                      <span className="ml-cell-label" aria-hidden="true">
+                        Amount
+                      </span>
+                      <span className="ml-cell-value">
+                        {line.po_amount === null
+                          ? renderMissingPo(line)
+                          : formatDecimalString(line.po_amount)}
+                      </span>
                     </td>
-                    <td className={`ml-num ml-group-start${linkedCell}`}>
-                      {line.receipt_qty === null
-                        ? renderMissingReceiptQty(line)
-                        : formatDecimalString(line.receipt_qty)}
+                    <td
+                      role="cell"
+                      headers={`${rowHeaderId} ${grpReceiptId} ${colRcptQtyId}`}
+                      className={`ml-num ml-group-start ml-group-receipt${linkedCell}`}
+                    >
+                      <span className="ml-mobile-group-label" aria-hidden="true">
+                        Goods Receipt (arrived)
+                      </span>
+                      <span className="ml-cell-label" aria-hidden="true">
+                        Qty
+                      </span>
+                      <span className="ml-cell-value">
+                        {line.receipt_qty === null
+                          ? renderMissingReceiptQty(line)
+                          : formatDecimalString(line.receipt_qty)}
+                      </span>
                     </td>
-                    <td className={`ml-num${deltaCell}`}>
-                      {line.receipt_amount === null
-                        ? renderMissingReceiptAmount(line)
-                        : formatDecimalString(line.receipt_amount)}
+                    <td
+                      role="cell"
+                      headers={`${rowHeaderId} ${grpReceiptId} ${colRcptAmtId}`}
+                      className={`ml-num${deltaCell}`}
+                    >
+                      <span className="ml-cell-label" aria-hidden="true">
+                        Amount
+                      </span>
+                      <span className="ml-cell-value">
+                        {line.receipt_amount === null
+                          ? renderMissingReceiptAmount(line)
+                          : formatDecimalString(line.receipt_amount)}
+                      </span>
                     </td>
-                    <td className={`ml-num ml-group-start${deltaCell}`}>
-                      {line.unit_price_pct_delta === null ? (
-                        renderMissingDelta(line)
-                      ) : (
-                        <SignedValue value={line.unit_price_pct_delta} suffix="%" />
-                      )}
-                    </td>
-                    <td className={`ml-num${deltaCell}`}>
-                      {line.amount_delta === null ? (
-                        renderMissingDelta(line)
-                      ) : (
-                        <SignedValue value={line.amount_delta} suffix={` ${currency}`} />
-                      )}
-                    </td>
-                    <td className={`ml-num${deltaCell}`}>
-                      {line.received_qty_delta === null ? (
-                        renderMissingDelta(line)
-                      ) : (
-                        <span className="ml-delta-stack">
-                          <SignedValue value={line.received_qty_delta} kind="qty" />
-                          {qtyNote ? (
-                            <span className={`ml-delta-note ${qtyNote.toneClass}`}>
-                              {qtyNote.text}
-                            </span>
-                          ) : null}
-                        </span>
-                      )}
-                    </td>
-                    <td className={`ml-left${deltaCell}`}>
-                      <div className="ml-verdict">
-                        <span className="badge badge-muted mono">{line.verdict}</span>
-                        <span className="small muted mono">{line.evidence_status}</span>
-                        {line.linked_clause_id ? (
-                          <>
-                            <span className="ml-clause-ref">
-                              <FileText size={12} aria-hidden="true" />
-                              <span>
-                                Clause <span className="mono">{line.linked_clause_id}</span>
-                              </span>
-                            </span>
-                            <button
-                              type="button"
-                              className="link-button ml-citation-btn"
-                              aria-label={`Open source citation for ${line.line_id}`}
-                              onClick={() => onOpenCitation(line)}
-                            >
-                              Open source citation
-                            </button>
-                          </>
+                    <td
+                      role="cell"
+                      headers={`${rowHeaderId} ${grpDeltaId} ${colDeltaPricePctId}`}
+                      className={`ml-num ml-group-start ml-group-delta${deltaCell}`}
+                    >
+                      <span className="ml-mobile-group-label" aria-hidden="true">
+                        Deltas &amp; Verdict
+                      </span>
+                      <span className="ml-cell-label" aria-hidden="true">
+                        Unit price %
+                      </span>
+                      <span className="ml-cell-value">
+                        {line.unit_price_pct_delta === null ? (
+                          renderMissingDelta(line)
                         ) : (
-                          <span className="small muted">No linked clause supplied</span>
+                          <SignedValue value={line.unit_price_pct_delta} suffix="%" />
                         )}
-                      </div>
+                      </span>
+                    </td>
+                    <td
+                      role="cell"
+                      headers={`${rowHeaderId} ${grpDeltaId} ${colDeltaAmtId}`}
+                      className={`ml-num${deltaCell}`}
+                    >
+                      <span className="ml-cell-label" aria-hidden="true">
+                        Amount delta
+                      </span>
+                      <span className="ml-cell-value">
+                        {line.amount_delta === null ? (
+                          renderMissingDelta(line)
+                        ) : (
+                          <SignedValue value={line.amount_delta} suffix={` ${currency}`} />
+                        )}
+                      </span>
+                    </td>
+                    <td
+                      role="cell"
+                      headers={`${rowHeaderId} ${grpDeltaId} ${colDeltaQtyId}`}
+                      className={`ml-num${deltaCell}`}
+                    >
+                      <span className="ml-cell-label" aria-hidden="true">
+                        Received qty delta
+                      </span>
+                      <span className="ml-cell-value">
+                        {line.received_qty_delta === null ? (
+                          renderMissingDelta(line)
+                        ) : (
+                          <span className="ml-delta-stack">
+                            <SignedValue value={line.received_qty_delta} kind="qty" />
+                            {qtyNote ? (
+                              <span className={`ml-delta-note ${qtyNote.toneClass}`}>
+                                {qtyNote.text}
+                              </span>
+                            ) : null}
+                          </span>
+                        )}
+                      </span>
+                    </td>
+                    <td
+                      role="cell"
+                      headers={`${rowHeaderId} ${grpDeltaId} ${colDeltaVerdictId}`}
+                      className={`ml-left ml-cell-verdict${deltaCell}`}
+                    >
+                      <span className="ml-cell-label" aria-hidden="true">
+                        Verdict &amp; clause
+                      </span>
+                      <span className="ml-cell-value">
+                        <div className="ml-verdict">
+                          <span className="badge badge-muted mono">{line.verdict}</span>
+                          <span className="small muted mono">{line.evidence_status}</span>
+                          {line.linked_clause_id ? (
+                            <>
+                              <span className="ml-clause-ref">
+                                <FileText size={12} aria-hidden="true" />
+                                <span>
+                                  Clause <span className="mono">{line.linked_clause_id}</span>
+                                </span>
+                              </span>
+                              <button
+                                type="button"
+                                className="link-button ml-citation-btn"
+                                aria-label={`Open source citation for ${line.line_id}`}
+                                onClick={() => onOpenCitation(line)}
+                              >
+                                Open source citation
+                              </button>
+                            </>
+                          ) : (
+                            <span className="small muted">No linked clause supplied</span>
+                          )}
+                        </div>
+                      </span>
                     </td>
                   </tr>
                 );
               })
             )}
           </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row" colSpan={9}>
+          <tfoot role="rowgroup">
+            <tr role="row">
+              <th id={tfootInvId} scope="row" role="rowheader" colSpan={9}>
                 Invoice total ({currency})
               </th>
-              <td colSpan={4} className="ml-num">
+              <td role="cell" headers={tfootInvId} colSpan={4} className="ml-num">
                 <MoneyValue value={summary.invoice_total} currency={currency} />
               </td>
             </tr>
-            <tr>
-              <th scope="row" colSpan={9}>
+            <tr role="row">
+              <th id={tfootMatchedId} scope="row" role="rowheader" colSpan={9}>
                 Matched payable total ({currency})
                 <span className="ml-tfoot-note">
                   {erpPosting.kind === "reference"
@@ -674,15 +875,15 @@ export function MatchLedger({
                       : "Server-supported payable · No ERP posting reference"}
                 </span>
               </th>
-              <td colSpan={4} className="ml-num">
+              <td role="cell" headers={tfootMatchedId} colSpan={4} className="ml-num">
                 <MoneyValue value={summary.matched_payable_total} currency={currency} />
               </td>
             </tr>
-            <tr className="ml-tfoot-variance">
-              <th scope="row" colSpan={9}>
+            <tr role="row" className="ml-tfoot-variance">
+              <th id={tfootVarianceId} scope="row" role="rowheader" colSpan={9}>
                 Variance amount ({currency}, signed)
               </th>
-              <td colSpan={4} className="ml-num">
+              <td role="cell" headers={tfootVarianceId} colSpan={4} className="ml-num">
                 {summary.variance_amount === null ? (
                   <UnavailableCell label="Unavailable" detail="Missing evidence" />
                 ) : (
