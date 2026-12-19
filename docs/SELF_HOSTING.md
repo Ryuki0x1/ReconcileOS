@@ -283,6 +283,50 @@ Preserve the `/api` prefix when forwarding and build the frontend with `--build-
 
 For coordinated migration cutover, rollback, incident playbooks, and read-only health SQL, see the [Deployment Runbook](DEPLOYMENT_RUNBOOK.md#6-incident-playbooks). The current migration takes an exclusive lock. Plan the writer drain described in the [cutover procedure](DEPLOYMENT_RUNBOOK.md#65-safe-coordinated-migration-cutover--rollback-note).
 
+## Bring your own invoice data
+
+The seeded Compose stack accepts a custom invoice payload through `POST /api/v1/webhooks/erp/invoice`. The simulator still supplies the purchase order and goods receipt. Start with synthetic or de-identified data. The current workbench has no CSV, PDF, contract upload, or ERP connection screen.
+
+### Try a custom invoice on a local demo tenant
+
+Run this in PowerShell with the local Compose stack ready. It sends your own invoice JSON through the same intake route a connector uses. This example uses the seeded Forge Supply purchase order and SKU so the simulator can provide matching evidence. It creates a real case in the local demo database.
+
+```powershell
+$api = 'http://localhost:8000/api/v1'
+$invoiceId = "LOCAL-$(New-Guid)"
+$session = Invoke-RestMethod -Method Post -Uri "$api/auth/demo-token" -ContentType 'application/json' -Body (@{
+  tenant_slug = 'acme-industrial'
+  role = 'analyst'
+} | ConvertTo-Json)
+$headers = @{
+  Authorization = "Bearer $($session.access_token)"
+  'X-Idempotency-Key' = $invoiceId
+}
+$invoice = @{
+  schema_version = 'v1'
+  external_event_id = "received-$invoiceId"
+  external_invoice_id = $invoiceId
+  vendor_name = 'Forge Supply'
+  vendor_code = 'V-FRG-300'
+  po_number = 'PO-ACME-3003'
+  currency = 'USD'
+  subtotal = '800.00'
+  tax_amount = '0.00'
+  invoice_total = '800.00'
+  line_items = @(@{ line_number = 1; sku = 'FRG-300'; quantity = '100'; unit_price = '8.00' })
+} | ConvertTo-Json -Depth 5
+$receipt = Invoke-RestMethod -Method Post -Uri "$api/webhooks/erp/invoice" -Headers $headers -ContentType 'application/json' -Body $invoice
+$receipt | Select-Object case_id, status, idempotency_outcome
+```
+
+Open the workbench as **Acme Industrial** and find that invoice in the exception queue. Keep quantities and currency amounts as decimal strings. On a retry of the same delivery, reuse the same key and body. To try a second invoice, use a new invoice ID, event ID, and key.
+
+### Connect a customer's own tenant and ERP
+
+For tenant-specific invoices, the backend exposes authenticated intake, case lookup, and policy APIs. A real rollout still needs a supported onboarding path for tenant, identity, policy, and contracts, plus an adapter that retrieves the customer's purchase orders and goods receipts. An invoice webhook alone cannot supply those records. Contract upload and indexing, production workbench sign-in, and live ERP posting also remain rollout work.
+
+Use the [supplier attestation guide](webhook-supplier-attestation.md) when planning a signed connector. Bearer intake and ordinary signed intake can create review cases. Enable supplier attestation only for a connector that establishes the invoice-to-supplier association from an authoritative source. Start the pilot with review-only intake and keep posting disabled until those checks and the customer acceptance tests pass. See the [integration roadmap](../README.md#production-integration-roadmap).
+
 ## Step-by-Step Usage Walkthrough
 
 These steps use a local Compose stack with demo mode and mock AI. Open <http://localhost:5173>.
