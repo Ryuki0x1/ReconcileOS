@@ -30,6 +30,7 @@ import {
   formatSlaExact,
 } from "../lib/format";
 import { CaseStatusIcon } from "./StatusBadge";
+import { NotificationBell } from "./ui/rare/notification-bell";
 import "./QueuePanel.css";
 
 interface QueuePanelProps {
@@ -386,6 +387,19 @@ export function QueuePanel({
           : "";
 
   const filtersPanelId = `${idPrefix}-filters-panel`;
+  const needsReviewFilterActive =
+    filters.statuses.length === 1 && filters.statuses[0] === "HITL_PAUSED";
+  const needsReviewOnPage = items.filter((item) => item.status === "HITL_PAUSED").length;
+  const needsReviewCountComplete = data !== null && items.length === data.total;
+  const needsReviewCount = needsReviewFilterActive ? items.length : needsReviewOnPage;
+  const reviewBellCount = needsReviewCountComplete
+    ? needsReviewCount
+    : needsReviewOnPage > 0 || needsReviewFilterActive
+      ? 1
+      : 0;
+  const reviewBellLabel = needsReviewFilterActive
+    ? "Show all case statuses"
+    : "Filter queue to cases needing review";
 
   return (
     <section
@@ -394,21 +408,49 @@ export function QueuePanel({
     >
       <div className="queue-header qp-header">
         <div className="qp-header-row">
-          <h2 className="qp-title">Exception queue</h2>
-          {data ? (
-            <span className="small muted tabular">
-              {items.length} of {total}
-            </span>
+          <div className="qp-header-copy">
+            <div className="qp-title-row">
+              <h2 className="qp-title">Exception queue</h2>
+              {data ? (
+                <span className="small muted tabular qp-count">
+                  {items.length} of {total}
+                </span>
+              ) : null}
+            </div>
+            {data ? (
+              <p className="qp-tenant">
+                {data.tenant.name} ({data.tenant_short_code})
+              </p>
+            ) : null}
+          </div>
+          {!inDrawer ? (
+            <NotificationBell
+              className={`qp-review-bell${needsReviewFilterActive ? " qp-review-bell-active" : ""}`}
+              count={reviewBellCount}
+              variant={needsReviewCountComplete ? "count" : "dot"}
+              size={40}
+              color="orange"
+              aria-label={reviewBellLabel}
+              aria-pressed={needsReviewFilterActive}
+              title={reviewBellLabel}
+              statusText={
+                needsReviewFilterActive
+                  ? "Needs review filter on"
+                  : needsReviewCountComplete && needsReviewCount > 0
+                    ? `${needsReviewCount} case${needsReviewCount === 1 ? "" : "s"} needing review`
+                    : ""
+              }
+              onClick={() =>
+                queue.updateFilters({
+                  statuses: needsReviewFilterActive ? [] : ["HITL_PAUSED"],
+                })
+              }
+            />
           ) : null}
         </div>
         <p className="visually-hidden" role="status" aria-live="polite">
           {announcement}
         </p>
-        {data ? (
-          <p className="qp-tenant">
-            {data.tenant.name} ({data.tenant_short_code})
-          </p>
-        ) : null}
       </div>
 
       <form

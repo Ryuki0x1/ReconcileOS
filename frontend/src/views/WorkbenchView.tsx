@@ -23,6 +23,7 @@ import { MatchLedger } from "../components/MatchLedger";
 import { Modal } from "../components/Modal";
 import { QueuePanel } from "../components/QueuePanel";
 import { Timeline } from "../components/Timeline";
+import { ScrollProgress } from "../components/ui/magic/scroll-progress";
 
 export interface OpenCaseRequest {
   caseId: string;
@@ -605,6 +606,7 @@ export function WorkbenchView({
 
   return (
     <div className="workbench-view">
+      {isWide ? <ScrollProgress className="ros-scroll-progress" aria-hidden="true" /> : null}
       {isNarrow ? (
         <div className="workbench-mobile-bar">
           <button
@@ -635,13 +637,11 @@ export function WorkbenchView({
           <p className="visually-hidden" role="status" aria-live="polite">
             {ledgerAnnouncement}
           </p>
-          <div className="workbench-toolbar">
-            <div className="small muted">
-              {selectedCaseId && detail
-                ? `Workspace · ${detail.case_summary.external_invoice_id}`
-                : "Workspace"}
-            </div>
-            {!isWide ? (
+          {!isWide ? (
+            <div className="workbench-toolbar">
+              <div className="small muted workbench-toolbar-title">
+                {selectedCaseId && detail ? "Case workspace" : "Workspace"}
+              </div>
               <button
                 type="button"
                 className="btn"
@@ -651,8 +651,8 @@ export function WorkbenchView({
                 <PanelRightOpen size={16} aria-hidden="true" />
                 Actions &amp; audit
               </button>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
 
           {detailError && detail ? (
             <div className="banner banner-blocked" role="alert">
@@ -733,6 +733,19 @@ export function WorkbenchView({
                 allowedActionReadAudit={detail.allowed_actions.read_audit}
               />
             </>
+          ) : null}
+          {!isNarrow ? (
+            <footer className="workbench-credits" aria-label="Component credits">
+              <span>Open-source UI components</span>
+              <span aria-hidden="true">·</span>
+              <a href="https://rareui.com" target="_blank" rel="noreferrer">
+                Rare UI
+              </a>
+              <span aria-hidden="true">·</span>
+              <a href="https://magicui.design" target="_blank" rel="noreferrer">
+                Magic UI
+              </a>
+            </footer>
           ) : null}
         </div>
 

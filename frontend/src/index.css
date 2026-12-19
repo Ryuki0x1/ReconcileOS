@@ -156,6 +156,15 @@ button {
   font-variant-numeric: tabular-nums lining-nums;
 }
 
+/* Amount figures: narrow layouts keep the shipped mono figures; the desktop
+ * workbench (desktop-workbench.css) switches .amount to proportional tabular
+ * numerals with ordinary unslashed zeros. */
+.amount {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
 .muted {
   color: var(--text-muted);
 }

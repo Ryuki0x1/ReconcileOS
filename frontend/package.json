@@ -15,7 +15,9 @@
     "lucide-react": "1.91.0",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
-    "radix-ui": "1.9.1"
+    "radix-ui": "1.9.1",
+    "@radix-ui/react-slot": "1.5.4",
+    "motion": "15.0.3"
   },
   "devDependencies": {
     "vite": "8.4.2",

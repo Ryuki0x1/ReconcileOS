@@ -362,17 +362,18 @@ function DecisionPanel({
     if (!decision) {
       return [];
     }
-    const rows: { label: string; value: string; mono?: boolean }[] = [
+    const rows: { label: string; value: string; mono?: boolean; amount?: boolean }[] = [
       { label: "Tenant", value: `${tenantName} (${tenantShortCode})` },
       { label: "Invoice", value: summary.external_invoice_id, mono: true },
       { label: "Decision", value: decisionLabel(decision) },
-      { label: "Invoice total", value: invoiceTotalDisplay, mono: true },
-      { label: "Matched payable total", value: matchedPayableDisplay, mono: true },
+      { label: "Invoice total", value: invoiceTotalDisplay, amount: true },
+      { label: "Matched payable total", value: matchedPayableDisplay, amount: true },
     ];
     if (decision === "APPROVE_POST") {
       rows.push({
         label: "Amount to post",
         value: `${invoiceTotalDisplay} (balanced against matched payable ${matchedPayableDisplay})`,
+        amount: true,
       });
       rows.push({
         label: "ERP destination",
@@ -385,12 +386,12 @@ function DecisionPanel({
           shortPayAmount === ""
             ? "Not entered"
             : `${formatDecimalString(shortPayAmount)} ${summary.currency}`,
-        mono: shortPayAmount !== "",
+        amount: shortPayAmount !== "",
       });
       rows.push({
         label: "Eligible outstanding balance",
         value: matchedPayableDisplay,
-        mono: true,
+        amount: true,
       });
       rows.push({
         label: "ERP destination",
@@ -403,7 +404,7 @@ function DecisionPanel({
           creditMemoAmount === ""
             ? "Not entered"
             : `${formatDecimalString(creditMemoAmount)} ${summary.currency}`,
-        mono: creditMemoAmount !== "",
+        amount: creditMemoAmount !== "",
       });
       rows.push({
         label: "Acknowledgement",
@@ -919,7 +920,13 @@ function DecisionPanel({
                 {summaryRows.map((row) => (
                   <div key={row.label} style={{ display: "contents" }}>
                     <dt>{row.label}</dt>
-                    <dd className={row.mono ? "mono tabular" : undefined}>{row.value}</dd>
+                    <dd
+                      className={
+                        row.mono ? "mono tabular" : row.amount ? "amount tabular" : undefined
+                      }
+                    >
+                      {row.value}
+                    </dd>
                   </div>
                 ))}
               </dl>

@@ -481,7 +481,7 @@ export function MatchLedger({
                 {summary.variance_amount === null ? "Unavailable" : "Not applicable"}
               </span>
             ) : (
-              <span className="mono tabular">
+              <span className="amount tabular">
                 {formatSignedDecimalString(summary.variance_pct)}%
               </span>
             )}
