@@ -135,6 +135,8 @@ Submit your invoice JSON through the existing intake API and inspect the resulti
 
 The optional [local MCP server](mcp-server/README.md) lets an MCP client inspect reconciliation cases through the existing FastAPI API. It exposes `list_cases` and `get_case_summary` to a tenant-bound auditor. The `get_audit_summary` tool requires explicit opt-in and case-level permission, and returns only event kinds and timestamps. Finance decisions stay in the workbench. See the [setup and live verification guide](mcp-server/README.md) for client configuration and local PostgreSQL tests.
 
+HTTP-capable agents and n8n can call the authenticated REST API directly. MCP adds tool discovery and a narrower read surface. The [agent access and currency plan](docs/AGENT_ACCESS_AND_CURRENCY_PLAN.md) maps the existing routes and plans a minimized REST option for external agents.
+
 ## Project status
 
 | Stage | Status |
@@ -220,6 +222,7 @@ The next milestone is a review-only pilot with a customer's own data. Each row i
 | Tenant and data onboarding | Provision an isolated tenant with identity and roles, validate its policy, and import and index its contracts. Verify tenant-scoped reads and document export and deletion. Support production workbench sign-in through customer OIDC or Entra ID. |
 | First live ERP connector | Start with one ERP sandbox. Map invoices, suppliers, POs, and goods receipts into the existing contracts, cover partial delivery and credits, and verify supplier provenance. Enable posting only after the customer signs off on matching, approval, retry, and receipt reconciliation. |
 | n8n intake and exception handoff | Publish an importable workflow for one invoice source. Validate and normalize payloads, submit through the authenticated intake API with a stable delivery key, and store the returned case reference. Route review notifications and failures to an operator with a correlation ID. Use bounded retries for transient failures and a manual recovery path for uncertain outcomes. Keep approvals, policy, and ERP posting in ReconcileOS. [HTTP Request node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/) · [n8n error workflows](https://docs.n8n.io/flow-logic/error-handling/) |
+| INR and multi-currency | Add an INR pilot tenant and consistent invoice, PO, receipt, and contract evidence. Validate per-currency policy limits, preserve the original currency through ERP and MCP, and display INR with Indian digit grouping. [Rollout and acceptance plan](docs/AGENT_ACCESS_AND_CURRENCY_PLAN.md#inr-and-multi-currency-plan) |
 | Pilot and operations | Run approved de-identified invoices, POs, receipts and contracts against documented expected decisions. Record false approvals, latency, cost, and duplicate-delivery behavior. Verify Azure identity, tracing, alerting, backup and restore, and Helm upgrade and rollback. Track defensive findings privately until disclosure is approved. |
 
 The [idempotency ADR](docs/adr/003-langgraph-hitl-idempotency.md) tracks remaining recovery and mixed-version deployment cases. The [deployment runbook](docs/DEPLOYMENT_RUNBOOK.md) describes the existing deployment options.
