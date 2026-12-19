@@ -1,19 +1,21 @@
-import { useId } from "react";
+import { useId, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   Check,
   FileText,
   Info,
   Pause,
+  ShieldExclamationPoint,
   TriangleExclamationPoint,
 } from "lucide-react";
-import type { CaseDetailResponse, LedgerLineResponse } from "../api/types";
+import type { CaseDetailResponse, CaseStatus, LedgerLineResponse } from "../api/types";
 import {
   compareDecimalStrings,
   formatDecimalString,
   formatSignedDecimalString,
   isValidDecimalString,
 } from "../lib/decimal";
-import { CaseStatusBadge, InjectionStatusBadge } from "./StatusBadge";
+import { caseStatusTone, injectionStatusTone } from "../lib/format";
+import { CaseStatusIcon } from "./StatusBadge";
 import "./MatchLedger.css";
 
 interface MatchLedgerProps {
@@ -21,6 +23,96 @@ interface MatchLedgerProps {
   selectedLineId: string | null;
   onSelectLine: (lineId: string) => void;
   onOpenCitation: (line: LedgerLineResponse) => void;
+}
+
+const CASE_STATUS_LABELS: Record<CaseStatus, string> = {
+  HITL_PAUSED: "Needs review",
+  AUTO_APPROVED: "Auto-approved",
+  APPROVED_POSTED: "Approved & posted",
+  POLICY_BLOCKED: "Policy blocked",
+  ESCALATED: "Escalated",
+  RESOLVED_SHORT_PAY: "Short-pay resolved",
+  RESOLVED_CREDIT_MEMO: "Credit memo resolved",
+};
+
+const PAUSE_REASON_LABELS: Record<string, string> = {
+  PARTIAL_DELIVERY_VARIANCE: "Partial delivery variance",
+  PRICE_UNDERBILL_REVIEW: "Price underbill review",
+  PRICE_VARIANCE: "Price variance",
+  PRICE_OVERBILL: "Price overbill",
+  UNKNOWN_OUTCOME: "ERP outcome unknown",
+  RECONCILE_UNKNOWN: "ERP reconciliation required",
+  MISSING_EVIDENCE: "Missing evidence",
+  PROMPT_INJECTION_QUARANTINE: "Quarantined email",
+  INJECTION_QUARANTINED: "Quarantined email",
+  SCAN_UNAVAILABLE: "Email scan unavailable",
+  POLICY_THRESHOLD: "Policy threshold exceeded",
+  DUPLICATE_WEBHOOK: "Duplicate webhook",
+};
+
+const VARIANCE_BASIS_LABELS: Record<string, string> = {
+  INVOICE_VS_RECEIPT: "Invoice vs. receipt",
+  INVOICE_VS_PO: "Invoice vs. PO",
+  INVOICE_VS_MATCHED: "Invoice vs. matched payable",
+  MISSING_EVIDENCE: "Unavailable (missing evidence)",
+  NOT_APPLICABLE: "Not applicable",
+};
+
+const VERDICT_LABELS: Record<string, string> = {
+  PARTIAL_DELIVERY: "Partial delivery",
+  MATCHED: "Matched",
+  EXACT_MATCH: "Exact match",
+  PRICE_VARIANCE: "Price variance",
+  PRICE_OVERBILL: "Price overbill",
+  PRICE_UNDERBILL: "Price underbill",
+  QTY_VARIANCE: "Quantity variance",
+  MISSING_EVIDENCE: "Missing evidence",
+  NO_RECEIPT: "Receipt unavailable",
+  NO_PO: "PO unavailable",
+  NOT_APPLICABLE: "Not applicable",
+  VARIANCE: "Variance",
+};
+
+const EVIDENCE_STATUS_LABELS: Record<string, string> = {
+  MATCHED: "Evidence matched",
+  VARIANCE: "Variance detected",
+  MISSING_EVIDENCE: "Unavailable (missing evidence)",
+  NOT_APPLICABLE: "Not applicable",
+};
+
+function formatCodeLabel(code: string): string {
+  const cleaned = code.trim().replace(/_/g, " ").toLowerCase();
+  if (!cleaned) {
+    return code;
+  }
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+function readableCaseStatus(status: CaseStatus | string): string {
+  return CASE_STATUS_LABELS[status as CaseStatus] ?? formatCodeLabel(status);
+}
+
+function readablePauseReason(reason: string): string {
+  return PAUSE_REASON_LABELS[reason] ?? formatCodeLabel(reason);
+}
+
+function readableInjectionStatus(status: string): string {
+  if (status === "CLEAN") return "Clean";
+  if (status === "QUARANTINED") return "Quarantined";
+  if (status === "SCAN_UNAVAILABLE") return "Scan unavailable";
+  return formatCodeLabel(status);
+}
+
+function readableVarianceBasis(basis: string): string {
+  return VARIANCE_BASIS_LABELS[basis] ?? formatCodeLabel(basis);
+}
+
+function readableVerdict(verdict: string): string {
+  return VERDICT_LABELS[verdict] ?? formatCodeLabel(verdict);
+}
+
+function readableEvidenceStatus(status: string): string {
+  return EVIDENCE_STATUS_LABELS[status] ?? formatCodeLabel(status);
 }
 
 type SignedTone = "positive" | "negative" | "zero" | "invalid";
@@ -236,6 +328,8 @@ export function MatchLedger({
   onOpenCitation,
 }: MatchLedgerProps) {
   const idPrefix = useId();
+  const detailsRef = useRef<HTMLDetailsElement | null>(null);
+  const detailsSummaryRef = useRef<HTMLElement | null>(null);
   const grpLineId = `${idPrefix}-grp-line`;
   const grpInvoiceId = `${idPrefix}-grp-invoice`;
   const grpPoId = `${idPrefix}-grp-po`;
@@ -288,6 +382,15 @@ export function MatchLedger({
     detail.ledger_lines.length === 1 && shortfalls.length === 1 ? shortfalls[0] : null;
   const erpPosting = getErpPostingState(detail);
 
+  const handleDetailsKeyDown = (event: ReactKeyboardEvent<HTMLDetailsElement>) => {
+    if (event.key === "Escape" && detailsRef.current?.open) {
+      event.preventDefault();
+      event.stopPropagation();
+      detailsRef.current.open = false;
+      detailsSummaryRef.current?.focus();
+    }
+  };
+
   return (
     <section className="section-card ml-card" aria-labelledby="case-heading">
       <div className="ml-header">
@@ -298,18 +401,26 @@ export function MatchLedger({
           </h1>
         </div>
         <div className="ml-meta-row">
-          <CaseStatusBadge status={summary.status} />
-          <InjectionStatusBadge status={summary.injection_status} />
-          {summary.synthetic_demo_data ? (
-            <span className="badge badge-muted">
-              <Info size={14} aria-hidden="true" />
-              Synthetic demo data
+          <span
+            className={`badge badge-${caseStatusTone(summary.status)}`}
+            data-status={summary.status}
+            title={summary.status}
+          >
+            <CaseStatusIcon status={summary.status} />
+            <span>{readableCaseStatus(summary.status)}</span>
+          </span>
+          {summary.injection_status !== "CLEAN" ? (
+            <span
+              className={`badge badge-${injectionStatusTone(summary.injection_status)}`}
+              data-injection-status={summary.injection_status}
+              title={summary.injection_status}
+            >
+              <ShieldExclamationPoint size={14} aria-hidden="true" />
+              <span>{readableInjectionStatus(summary.injection_status)}</span>
             </span>
           ) : null}
-          <span className="badge badge-muted">Provider: {providerLabel}</span>
           <span className="ml-meta-item">
-            Tenant: <span className="mono">{detail.tenant_short_code}</span> ·{" "}
-            <span className="mono">{detail.tenant_id}</span>
+            Tenant <span className="mono">{detail.tenant_short_code}</span>
           </span>
           {summary.po_number ? (
             <span className="ml-meta-item mono">PO {summary.po_number}</span>
@@ -322,8 +433,7 @@ export function MatchLedger({
             <Pause size={16} aria-hidden="true" />
             <div className="banner-body">
               <span>
-                <strong>Pause reason:</strong>{" "}
-                <span className="mono">{summary.pause_reason}</span>
+                <strong>Needs review:</strong> {readablePauseReason(summary.pause_reason)}
               </span>
             </div>
           </div>
@@ -439,25 +549,6 @@ export function MatchLedger({
         </div>
       </dl>
 
-      <dl className="ml-context-bar" aria-label="Evaluation metadata">
-        <div className="ml-context-item">
-          <dt>Variance basis</dt>
-          <dd>{summary.variance_basis}</dd>
-        </div>
-        <div className="ml-context-item">
-          <dt>Policy version</dt>
-          <dd>v{summary.policy_version}</dd>
-        </div>
-        <div className="ml-context-item">
-          <dt>Checkpoint version</dt>
-          <dd>v{summary.checkpoint_version}</dd>
-        </div>
-        <div className="ml-context-item">
-          <dt>Evaluated policy</dt>
-          <dd>v{summary.evaluated_policy_version}</dd>
-        </div>
-      </dl>
-
       {summary.evaluated_policy_version !== summary.policy_version ? (
         <p className="ml-policy-drift" role="status">
           <Info size={14} aria-hidden="true" />
@@ -467,6 +558,91 @@ export function MatchLedger({
           </span>
         </p>
       ) : null}
+
+      <details
+        ref={detailsRef}
+        className="ml-details"
+        onKeyDown={handleDetailsKeyDown}
+      >
+        <summary ref={detailsSummaryRef} className="ml-details-summary">
+          Case details &amp; technical metadata
+        </summary>
+        <div className="ml-details-body">
+          <dl className="ml-tech-grid" aria-label="Technical case metadata">
+            <div className="ml-context-item">
+              <dt>Case ID</dt>
+              <dd>{summary.id}</dd>
+            </div>
+            <div className="ml-context-item">
+              <dt>Tenant ID</dt>
+              <dd>
+                {detail.tenant_short_code} · {detail.tenant_id}
+              </dd>
+            </div>
+            <div className="ml-context-item">
+              <dt>Workflow status</dt>
+              <dd>{summary.status}</dd>
+            </div>
+            {summary.pause_reason ? (
+              <div className="ml-context-item">
+                <dt>Pause reason code</dt>
+                <dd>{summary.pause_reason}</dd>
+              </div>
+            ) : null}
+            <div className="ml-context-item">
+              <dt>Injection scan</dt>
+              <dd>{summary.injection_status}</dd>
+            </div>
+            <div className="ml-context-item">
+              <dt>Variance basis</dt>
+              <dd>
+                {readableVarianceBasis(summary.variance_basis)} ({summary.variance_basis})
+              </dd>
+            </div>
+            <div className="ml-context-item">
+              <dt>Provider</dt>
+              <dd>
+                {providerLabel} ({summary.llm_provider})
+              </dd>
+            </div>
+            <div className="ml-context-item">
+              <dt>Data source</dt>
+              <dd>{summary.synthetic_demo_data ? "Synthetic demo data" : "Tenant data"}</dd>
+            </div>
+            <div className="ml-context-item">
+              <dt>Policy version</dt>
+              <dd>v{summary.policy_version}</dd>
+            </div>
+            <div className="ml-context-item">
+              <dt>Evaluated policy</dt>
+              <dd>v{summary.evaluated_policy_version}</dd>
+            </div>
+            <div className="ml-context-item">
+              <dt>Checkpoint version</dt>
+              <dd>v{summary.checkpoint_version}</dd>
+            </div>
+            <div className="ml-context-item">
+              <dt>ERP posting</dt>
+              <dd>
+                {erpPosting.kind === "reference"
+                  ? erpPosting.reference
+                  : erpPosting.kind === "unknown"
+                    ? "Outcome unknown — reconciliation required"
+                    : "No ERP posting reference"}
+              </dd>
+            </div>
+          </dl>
+          <p className="ml-tech-notes">
+            Exact server decimal strings are shown without client-side recalculation. Unavailable
+            or missing evidence is never treated as zero or matched; matched payable is separate
+            from ERP posting. Receipt amount appears only when supplied by the backend (otherwise
+            Not supplied, or Unavailable when no receipt exists). Subtotal, taxes and fees are
+            shown only when supplied by server evidence. Unit-price percentage, amount delta and
+            received-quantity delta are separate measures; zero baselines are marked Not
+            applicable.
+          </p>
+        </div>
+      </details>
 
       <div className="ml-table-header">
         <h2 className="ml-section-heading">Three-way match ledger</h2>
@@ -487,10 +663,7 @@ export function MatchLedger({
       >
         <table className="ml-table" role="table">
           <caption>
-            Three-way match ledger for invoice {summary.external_invoice_id} ({currency}). Exact
-            server decimal strings are shown without client-side recalculation. Unavailable or
-            missing evidence is never treated as zero or matched; matched payable is separate from
-            ERP posting.
+            Three-way match ledger for invoice {summary.external_invoice_id} ({currency}).
           </caption>
           <thead role="rowgroup">
             <tr className="ml-group-row" role="row">
@@ -825,8 +998,20 @@ export function MatchLedger({
                       </span>
                       <span className="ml-cell-value">
                         <div className="ml-verdict">
-                          <span className="badge badge-muted mono">{line.verdict}</span>
-                          <span className="small muted mono">{line.evidence_status}</span>
+                          <span
+                            className="badge badge-muted"
+                            data-verdict={line.verdict}
+                            title={line.verdict}
+                          >
+                            {readableVerdict(line.verdict)}
+                          </span>
+                          <span
+                            className="small muted"
+                            data-evidence-status={line.evidence_status}
+                            title={line.evidence_status}
+                          >
+                            {readableEvidenceStatus(line.evidence_status)}
+                          </span>
                           {line.linked_clause_id ? (
                             <>
                               <span className="ml-clause-ref">
@@ -894,12 +1079,6 @@ export function MatchLedger({
           </tfoot>
         </table>
       </div>
-      <p className="ml-footnote">
-        Receipt amount appears only when supplied by the backend (otherwise Not supplied, or
-        Unavailable when no receipt exists). Subtotal, taxes and fees are shown only when supplied
-        by server evidence. Unit-price percentage, amount delta and received-quantity delta are
-        separate measures; zero baselines are marked Not applicable.
-      </p>
     </section>
   );
 }

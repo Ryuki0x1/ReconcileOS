@@ -1,0 +1,68 @@
+/* Scoped styles for EvidencePanel (Wave 3A). Uses existing DESIGN.md CSS variables only. */
+
+.ep-citation-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px var(--space-3, 12px);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+  min-width: 0;
+}
+
+.ep-citation-meta strong {
+  color: var(--text);
+}
+
+.ep-details {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 2px);
+  background: var(--bg);
+  min-width: 0;
+}
+
+.ep-details[open] {
+  border-color: var(--control-border);
+}
+
+.ep-details-summary {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px var(--space-3, 12px);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  list-style: revert;
+}
+
+.ep-details-summary:hover {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.ep-details-summary:focus-visible {
+  outline: 2px solid var(--citation);
+  outline-offset: -2px;
+}
+
+.ep-details-body {
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+@media (max-width: 1024px) {
+  .ep-details-summary {
+    min-height: 44px;
+  }
+}
+
+@media (pointer: coarse) {
+  .ep-details-summary {
+    min-height: 44px;
+  }
+}

@@ -1,14 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Clock,
   Keyboard,
+  SlidersHorizontal,
   TriangleExclamationPoint,
 } from "lucide-react";
-import type { CaseStatus } from "../api/types";
+import type { CaseStatus, CaseSummaryResponse } from "../api/types";
 import type { CaseQueueState, QueueSort, SlaFilter } from "../hooks/useCaseQueue";
-import { formatDecimalString, formatSignedDecimalString } from "../lib/decimal";
+import {
+  compareDecimalStrings,
+  formatDecimalString,
+  formatSignedDecimalString,
+  isValidDecimalString,
+} from "../lib/decimal";
 import {
   ALL_CASE_STATUSES,
   caseStatusTone,
@@ -16,6 +24,7 @@ import {
   formatSlaExact,
 } from "../lib/format";
 import { CaseStatusIcon } from "./StatusBadge";
+import "./QueuePanel.css";
 
 interface QueuePanelProps {
   queue: CaseQueueState;
@@ -30,6 +39,86 @@ interface QueuePanelProps {
 }
 
 const CURRENCY_OPTIONS = ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CHF"];
+
+const CASE_STATUS_LABELS: Record<CaseStatus, string> = {
+  HITL_PAUSED: "Needs review",
+  AUTO_APPROVED: "Auto-approved",
+  APPROVED_POSTED: "Approved & posted",
+  POLICY_BLOCKED: "Policy blocked",
+  ESCALATED: "Escalated",
+  RESOLVED_SHORT_PAY: "Short-pay resolved",
+  RESOLVED_CREDIT_MEMO: "Credit memo resolved",
+};
+
+const PAUSE_REASON_LABELS: Record<string, string> = {
+  PARTIAL_DELIVERY_VARIANCE: "Partial delivery variance",
+  PRICE_UNDERBILL_REVIEW: "Price underbill review",
+  PRICE_VARIANCE: "Price variance",
+  PRICE_OVERBILL: "Price overbill",
+  UNKNOWN_OUTCOME: "ERP outcome unknown",
+  RECONCILE_UNKNOWN: "ERP reconciliation required",
+  MISSING_EVIDENCE: "Missing evidence",
+  PROMPT_INJECTION_QUARANTINE: "Quarantined email",
+  INJECTION_QUARANTINED: "Quarantined email",
+  SCAN_UNAVAILABLE: "Email scan unavailable",
+  POLICY_THRESHOLD: "Policy threshold exceeded",
+  DUPLICATE_WEBHOOK: "Duplicate webhook",
+};
+
+const SLA_LABELS: Record<SlaFilter, string> = {
+  all: "All SLAs",
+  overdue: "Overdue",
+  due_soon: "Due soon (6h)",
+};
+
+const SORT_LABELS: Record<QueueSort, string> = {
+  sla_asc: "SLA deadline, nearest",
+  variance_desc: "Variance, largest",
+  updated_desc: "Recently updated",
+};
+
+function formatCodeLabel(code: string): string {
+  const cleaned = code.trim().replace(/_/g, " ").toLowerCase();
+  if (!cleaned) {
+    return code;
+  }
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+function readableCaseStatus(status: CaseStatus | string): string {
+  return CASE_STATUS_LABELS[status as CaseStatus] ?? formatCodeLabel(status);
+}
+
+function readablePauseReason(reason: string): string {
+  return PAUSE_REASON_LABELS[reason] ?? formatCodeLabel(reason);
+}
+
+function readableInjectionStatus(status: CaseSummaryResponse["injection_status"]): string {
+  if (status === "QUARANTINED") {
+    return "Quarantined email";
+  }
+  if (status === "SCAN_UNAVAILABLE") {
+    return "Email scan unavailable";
+  }
+  return "Clean";
+}
+
+function varianceToneClass(value: string | null): string {
+  if (value === null) {
+    return "qp-variance qp-variance-missing";
+  }
+  if (!isValidDecimalString(value)) {
+    return "qp-variance";
+  }
+  const cmp = compareDecimalStrings(value, "0");
+  if (cmp < 0) {
+    return "qp-variance qp-variance-negative";
+  }
+  if (cmp === 0) {
+    return "qp-variance qp-variance-zero";
+  }
+  return "qp-variance";
+}
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) {
@@ -56,9 +145,79 @@ export function QueuePanel({
   const listRef = useRef<HTMLUListElement | null>(null);
   const rowRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const focusedIndexRef = useRef<number | null>(null);
+  const focusedCaseIdRef = useRef<string | null>(null);
+  const filterToggleRef = useRef<HTMLButtonElement | null>(null);
+  const filtersPanelRef = useRef<HTMLDivElement | null>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const { filters, items, data, loading, error, validationError } = queue;
+
+  const activeFilterCount = useMemo(() => {
+    let count = filters.statuses.length;
+    if (filters.currency !== "") count += 1;
+    if (filters.minVariance !== "") count += 1;
+    if (filters.maxVariance !== "") count += 1;
+    if (filters.slaFilter !== "all") count += 1;
+    if (filters.injectionOnly) count += 1;
+    if (filters.sort !== "sla_asc") count += 1;
+    return count;
+  }, [filters]);
+
+  const activeSummaryParts = useMemo(() => {
+    const parts: string[] = [];
+    if (filters.statuses.length > 0) {
+      parts.push(filters.statuses.map(readableCaseStatus).join(", "));
+    }
+    if (filters.currency) {
+      parts.push(filters.currency);
+    }
+    if (filters.minVariance !== "" || filters.maxVariance !== "") {
+      const min = filters.minVariance !== "" ? filters.minVariance : "0";
+      const max = filters.maxVariance !== "" ? filters.maxVariance : "any";
+      parts.push(`variance ${min}–${max}`);
+    }
+    if (filters.slaFilter !== "all") {
+      parts.push(SLA_LABELS[filters.slaFilter]);
+    }
+    if (filters.injectionOnly) {
+      parts.push("injection flagged");
+    }
+    if (filters.sort !== "sla_asc") {
+      parts.push(`sorted: ${SORT_LABELS[filters.sort].toLowerCase()}`);
+    }
+    return parts;
+  }, [filters]);
+
+  // Keep j/k focus tracking bounded when filtering or refreshing shrinks/reorders items.
+  useEffect(() => {
+    if (items.length === 0) {
+      focusedIndexRef.current = null;
+      focusedCaseIdRef.current = null;
+      setFocusedIndex(null);
+      return;
+    }
+    const previousCaseId = focusedCaseIdRef.current;
+    const previousIndex = focusedIndexRef.current;
+    if (previousCaseId) {
+      const matchingIndex = items.findIndex((item) => item.id === previousCaseId);
+      if (matchingIndex >= 0) {
+        if (matchingIndex !== previousIndex) {
+          focusedIndexRef.current = matchingIndex;
+          setFocusedIndex(matchingIndex);
+        }
+        return;
+      }
+    }
+    if (previousIndex !== null) {
+      const clamped = Math.min(items.length - 1, Math.max(0, previousIndex));
+      focusedIndexRef.current = clamped;
+      focusedCaseIdRef.current = items[clamped].id;
+      if (clamped !== previousIndex) {
+        setFocusedIndex(clamped);
+      }
+    }
+  }, [items]);
 
   useEffect(() => {
     if (!allowKeyboardShortcuts) {
@@ -85,16 +244,22 @@ export function QueuePanel({
           return;
         }
         event.preventDefault();
-        const previous = focusedIndexRef.current;
-        let nextIndex: number;
-        if (event.key === "j") {
-          nextIndex = previous === null ? 0 : Math.min(items.length - 1, previous + 1);
-        } else {
-          nextIndex = previous === null ? 0 : Math.max(0, previous - 1);
-        }
-        focusedIndexRef.current = nextIndex;
-        setFocusedIndex(nextIndex);
+        const maxIndex = items.length - 1;
+        const rawPrevious = focusedIndexRef.current;
+        const previous =
+          rawPrevious === null ? null : Math.min(maxIndex, Math.max(0, rawPrevious));
+        const nextIndex =
+          event.key === "j"
+            ? previous === null
+              ? 0
+              : Math.min(maxIndex, previous + 1)
+            : previous === null
+              ? 0
+              : Math.max(0, previous - 1);
         const nextItem = items[nextIndex];
+        focusedIndexRef.current = nextIndex;
+        focusedCaseIdRef.current = nextItem ? nextItem.id : null;
+        setFocusedIndex(nextIndex);
         if (nextItem) {
           rowRefs.current[nextItem.id]?.focus();
         }
@@ -115,6 +280,30 @@ export function QueuePanel({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [allowKeyboardShortcuts, items, onSelectCase]);
 
+  // Capture Escape before document-level modal listeners so closing expanded
+  // filters inside the mobile queue drawer does not dismiss the drawer itself.
+  useEffect(() => {
+    if (!filtersOpen) {
+      return;
+    }
+    const handleEscapeCapture = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") {
+        return;
+      }
+      const panel = filtersPanelRef.current;
+      const target = event.target;
+      if (panel && target instanceof Node && panel.contains(target)) {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        setFiltersOpen(false);
+        filterToggleRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", handleEscapeCapture, true);
+    return () => window.removeEventListener("keydown", handleEscapeCapture, true);
+  }, [filtersOpen]);
+
   const total = data?.total ?? 0;
   const page = data?.page ?? filters.page;
   const pageSize = data?.page_size ?? filters.pageSize;
@@ -133,11 +322,16 @@ export function QueuePanel({
           ? `Showing ${items.length} of ${total} cases, page ${page}`
           : "";
 
+  const filtersPanelId = `${idPrefix}-filters-panel`;
+
   return (
-    <section className={`queue-panel${inDrawer ? " queue-panel-drawer" : ""}`} aria-label="Exception queue">
-      <div className="queue-header">
-        <div className="row-between">
-          <h2>Exception queue</h2>
+    <section
+      className={`queue-panel qp-panel${inDrawer ? " queue-panel-drawer" : ""}`}
+      aria-label="Exception queue"
+    >
+      <div className="queue-header qp-header">
+        <div className="qp-header-row">
+          <h2 className="qp-title">Exception queue</h2>
           {data ? (
             <span className="small muted tabular">
               {items.length} of {total}
@@ -148,8 +342,8 @@ export function QueuePanel({
           {announcement}
         </p>
         {data ? (
-          <p className="small muted break-anywhere">
-            Tenant: {data.tenant.name} ({data.tenant_short_code})
+          <p className="qp-tenant">
+            {data.tenant.name} ({data.tenant_short_code})
           </p>
         ) : null}
       </div>
@@ -159,11 +353,32 @@ export function QueuePanel({
         aria-label="Exception queue filters"
         onSubmit={(event) => event.preventDefault()}
       >
-        <div className="row-between">
-          <span className="label">Filters</span>
+        <div className="qp-filter-bar">
+          <button
+            ref={filterToggleRef}
+            type="button"
+            className="qp-filter-toggle"
+            aria-expanded={filtersOpen}
+            aria-controls={filtersPanelId}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <SlidersHorizontal size={14} aria-hidden="true" />
+            <span>Filters</span>
+            {activeFilterCount > 0 ? (
+              <span className="qp-filter-count" aria-label={`${activeFilterCount} active`}>
+                {activeFilterCount}
+              </span>
+            ) : null}
+            {filtersOpen ? (
+              <ChevronUp size={14} aria-hidden="true" />
+            ) : (
+              <ChevronDown size={14} aria-hidden="true" />
+            )}
+          </button>
+
           <button
             type="button"
-            className="btn btn-quiet btn-small"
+            className="btn btn-quiet btn-small qp-clear-btn"
             onClick={queue.clearFilters}
             disabled={!queue.hasActiveFilters}
           >
@@ -171,131 +386,147 @@ export function QueuePanel({
           </button>
         </div>
 
-        <fieldset className="fieldset-reset">
-          <legend className="field-label">Status</legend>
-          <div className="queue-status-list">
-            {ALL_CASE_STATUSES.map((status: CaseStatus) => {
-              const inputId = `${idPrefix}-status-${status}`;
-              return (
-                <label key={status} className="checkbox-row" htmlFor={inputId}>
-                  <input
-                    id={inputId}
-                    type="checkbox"
-                    checked={filters.statuses.includes(status)}
-                    onChange={(event) => queue.setStatus(status, event.target.checked)}
-                  />
-                  <span>{status}</span>
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
+        {!filtersOpen && activeSummaryParts.length > 0 ? (
+          <p className="qp-active-summary">Active: {activeSummaryParts.join(" · ")}</p>
+        ) : null}
 
-        <div className="queue-filter-grid">
-          <div className="queue-filter-span">
-            <label className="field-label" htmlFor={`${idPrefix}-currency`}>
-              Currency
-            </label>
-            <select
-              id={`${idPrefix}-currency`}
-              className="field-input"
-              value={filters.currency}
-              onChange={(event) => queue.updateFilters({ currency: event.target.value })}
-            >
-              <option value="">Any currency</option>
-              {CURRENCY_OPTIONS.map((currency) => (
-                <option key={currency} value={currency}>
-                  {currency}
-                </option>
-              ))}
-            </select>
-            <p className="field-hint">Required for variance filters and variance sort.</p>
-          </div>
+        <div
+          ref={filtersPanelRef}
+          id={filtersPanelId}
+          className="qp-filters-panel"
+          hidden={!filtersOpen}
+        >
+          <fieldset className="fieldset-reset">
+            <legend className="field-label">Status</legend>
+            <div className="qp-status-list">
+              {ALL_CASE_STATUSES.map((status: CaseStatus) => {
+                const inputId = `${idPrefix}-status-${status}`;
+                return (
+                  <label
+                    key={status}
+                    className="qp-status-row"
+                    htmlFor={inputId}
+                    title={status}
+                  >
+                    <input
+                      id={inputId}
+                      type="checkbox"
+                      checked={filters.statuses.includes(status)}
+                      onChange={(event) => queue.setStatus(status, event.target.checked)}
+                    />
+                    <span>{readableCaseStatus(status)}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
 
-          <div>
-            <label className="field-label" htmlFor={`${idPrefix}-min-variance`}>
-              Min variance
-            </label>
-            <input
-              id={`${idPrefix}-min-variance`}
-              className="field-input field-input-mono"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0.00"
-              value={filters.minVariance}
-              aria-invalid={validationError ? "true" : undefined}
-              aria-describedby={validationError ? `${idPrefix}-filter-error` : undefined}
-              onChange={(event) => queue.updateFilters({ minVariance: event.target.value })}
-            />
-          </div>
+          <div className="queue-filter-grid">
+            <div className="queue-filter-span">
+              <label className="field-label" htmlFor={`${idPrefix}-currency`}>
+                Currency
+              </label>
+              <select
+                id={`${idPrefix}-currency`}
+                className="field-input"
+                value={filters.currency}
+                onChange={(event) => queue.updateFilters({ currency: event.target.value })}
+              >
+                <option value="">Any currency</option>
+                {CURRENCY_OPTIONS.map((currency) => (
+                  <option key={currency} value={currency}>
+                    {currency}
+                  </option>
+                ))}
+              </select>
+              <p className="field-hint">Required for variance filters and variance sort.</p>
+            </div>
 
-          <div>
-            <label className="field-label" htmlFor={`${idPrefix}-max-variance`}>
-              Max variance
-            </label>
-            <input
-              id={`${idPrefix}-max-variance`}
-              className="field-input field-input-mono"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0.00"
-              value={filters.maxVariance}
-              aria-invalid={validationError ? "true" : undefined}
-              aria-describedby={validationError ? `${idPrefix}-filter-error` : undefined}
-              onChange={(event) => queue.updateFilters({ maxVariance: event.target.value })}
-            />
-          </div>
-
-          <div className="queue-filter-span">
-            <label className="field-label" htmlFor={`${idPrefix}-sla-filter`}>
-              SLA
-            </label>
-            <select
-              id={`${idPrefix}-sla-filter`}
-              className="field-input"
-              value={filters.slaFilter}
-              onChange={(event) =>
-                queue.updateFilters({ slaFilter: event.target.value as SlaFilter })
-              }
-            >
-              <option value="all">All SLAs</option>
-              <option value="overdue">Overdue</option>
-              <option value="due_soon">Due soon (6h)</option>
-            </select>
-          </div>
-
-          <div className="queue-filter-span">
-            <label className="field-label" htmlFor={`${idPrefix}-sort`}>
-              Sort
-            </label>
-            <select
-              id={`${idPrefix}-sort`}
-              className="field-input"
-              value={filters.sort}
-              onChange={(event) =>
-                queue.updateFilters({ sort: event.target.value as QueueSort })
-              }
-            >
-              <option value="sla_asc">SLA deadline, nearest</option>
-              <option value="variance_desc">Variance, largest</option>
-              <option value="updated_desc">Recently updated</option>
-            </select>
-          </div>
-
-          <div className="queue-filter-span">
-            <label className="checkbox-row" htmlFor={`${idPrefix}-injection`}>
+            <div>
+              <label className="field-label" htmlFor={`${idPrefix}-min-variance`}>
+                Min variance
+              </label>
               <input
-                id={`${idPrefix}-injection`}
-                type="checkbox"
-                checked={filters.injectionOnly}
-                onChange={(event) =>
-                  queue.updateFilters({ injectionOnly: event.target.checked })
-                }
+                id={`${idPrefix}-min-variance`}
+                className="field-input field-input-mono"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0.00"
+                value={filters.minVariance}
+                aria-invalid={validationError ? "true" : undefined}
+                aria-describedby={validationError ? `${idPrefix}-filter-error` : undefined}
+                onChange={(event) => queue.updateFilters({ minVariance: event.target.value })}
               />
-              <span>Injection flagged only (QUARANTINED / SCAN_UNAVAILABLE)</span>
-            </label>
+            </div>
+
+            <div>
+              <label className="field-label" htmlFor={`${idPrefix}-max-variance`}>
+                Max variance
+              </label>
+              <input
+                id={`${idPrefix}-max-variance`}
+                className="field-input field-input-mono"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0.00"
+                value={filters.maxVariance}
+                aria-invalid={validationError ? "true" : undefined}
+                aria-describedby={validationError ? `${idPrefix}-filter-error` : undefined}
+                onChange={(event) => queue.updateFilters({ maxVariance: event.target.value })}
+              />
+            </div>
+
+            <div className="queue-filter-span">
+              <label className="field-label" htmlFor={`${idPrefix}-sla-filter`}>
+                SLA
+              </label>
+              <select
+                id={`${idPrefix}-sla-filter`}
+                className="field-input"
+                value={filters.slaFilter}
+                onChange={(event) =>
+                  queue.updateFilters({ slaFilter: event.target.value as SlaFilter })
+                }
+              >
+                <option value="all">All SLAs</option>
+                <option value="overdue">Overdue</option>
+                <option value="due_soon">Due soon (6h)</option>
+              </select>
+            </div>
+
+            <div className="queue-filter-span">
+              <label className="field-label" htmlFor={`${idPrefix}-sort`}>
+                Sort
+              </label>
+              <select
+                id={`${idPrefix}-sort`}
+                className="field-input"
+                value={filters.sort}
+                onChange={(event) =>
+                  queue.updateFilters({ sort: event.target.value as QueueSort })
+                }
+              >
+                <option value="sla_asc">SLA deadline, nearest</option>
+                <option value="variance_desc">Variance, largest</option>
+                <option value="updated_desc">Recently updated</option>
+              </select>
+            </div>
+
+            <div className="queue-filter-span">
+              <label className="qp-status-row" htmlFor={`${idPrefix}-injection`}>
+                <input
+                  id={`${idPrefix}-injection`}
+                  type="checkbox"
+                  checked={filters.injectionOnly}
+                  onChange={(event) =>
+                    queue.updateFilters({ injectionOnly: event.target.checked })
+                  }
+                />
+                <span>Injection flagged only (quarantined or scan unavailable)</span>
+              </label>
+            </div>
           </div>
         </div>
 
@@ -308,26 +539,6 @@ export function QueuePanel({
           </div>
         ) : null}
       </form>
-
-      <div className="row-between">
-        <label className="checkbox-row" htmlFor={`${idPrefix}-shortcuts-enabled`}>
-          <input
-            id={`${idPrefix}-shortcuts-enabled`}
-            type="checkbox"
-            checked={shortcutsEnabled}
-            onChange={(event) => onToggleShortcuts(event.target.checked)}
-          />
-          <span className="small">j/k queue shortcuts</span>
-        </label>
-        <button
-          type="button"
-          className="link-button"
-          onClick={onOpenShortcutsHelp}
-        >
-          <Keyboard size={14} aria-hidden="true" />
-          Shortcut help
-        </button>
-      </div>
 
       {error ? (
         <div className="banner banner-blocked" role="alert">
@@ -345,7 +556,7 @@ export function QueuePanel({
       ) : null}
 
       {loading && data ? (
-        <p className="small muted" role="status" aria-live="polite">
+        <p className="qp-refresh-indicator" aria-hidden="true">
           Refreshing exception queue...
         </p>
       ) : null}
@@ -390,6 +601,15 @@ export function QueuePanel({
             {items.map((item, index) => {
               const selected = selectedCaseId === item.id;
               const focused = focusedIndex === index;
+              const reasonLabel = item.pause_reason
+                ? readablePauseReason(item.pause_reason)
+                : readableCaseStatus(item.status);
+              const relativeSla = item.sla_deadline_at
+                ? formatRelativeTime(item.sla_deadline_at)
+                : "No SLA assigned";
+              const isOverdue = Boolean(item.sla_deadline_at && relativeSla.endsWith("overdue"));
+              const exactSla = item.sla_deadline_at ? formatSlaExact(item.sla_deadline_at) : null;
+
               return (
                 <li key={item.id} className="queue-row">
                   <a
@@ -397,7 +617,7 @@ export function QueuePanel({
                       rowRefs.current[item.id] = node;
                     }}
                     href={`/workbench?case=${encodeURIComponent(item.id)}`}
-                    className="queue-row-link"
+                    className="qp-row-link"
                     aria-current={selected ? "true" : undefined}
                     data-case-id={item.id}
                     data-focused={focused ? "true" : undefined}
@@ -407,42 +627,59 @@ export function QueuePanel({
                     }}
                     onFocus={() => {
                       focusedIndexRef.current = index;
+                      focusedCaseIdRef.current = item.id;
                       setFocusedIndex(index);
                     }}
                   >
-                    <span className="queue-row-top">
-                      <span className="queue-vendor">{item.vendor_name}</span>
-                      <span className="queue-invoice mono">{item.external_invoice_id}</span>
-                    </span>
-                    <span className="queue-row-mid">
-                      <span className={`queue-status tone-${caseStatusTone(item.status)}`}>
-                        <CaseStatusIcon status={item.status} />
-                        <span>{item.status}</span>
+                    <span className="qp-row-primary">
+                      <span className="qp-reason" title={item.pause_reason ?? item.status}>
+                        {reasonLabel}
                       </span>
-                      <span className="queue-total">
+                      <span className={varianceToneClass(item.variance_amount)}>
+                        {item.variance_amount === null
+                          ? "Unavailable"
+                          : `${formatSignedDecimalString(item.variance_amount)} ${item.currency}`}
+                      </span>
+                    </span>
+
+                    <span className="qp-row-signal">
+                      <span
+                        className={`qp-sla${isOverdue ? " qp-sla-overdue" : ""}`}
+                        title={exactSla ?? undefined}
+                      >
+                        <Clock size={12} aria-hidden="true" />
+                        <span>
+                          {relativeSla}
+                          {exactSla ? (
+                            <span className="visually-hidden"> ({exactSla})</span>
+                          ) : null}
+                        </span>
+                      </span>
+                      <span
+                        className={`qp-status tone-${caseStatusTone(item.status)}`}
+                        title={item.status}
+                      >
+                        <CaseStatusIcon status={item.status} />
+                        <span>{readableCaseStatus(item.status)}</span>
+                      </span>
+                    </span>
+
+                    <span className="qp-row-identity">
+                      <span className="qp-vendor">{item.vendor_name}</span>
+                      <span className="qp-total">
                         {formatDecimalString(item.invoice_total)} {item.currency}
                       </span>
                     </span>
-                    <span className="queue-row-bottom">
-                      <span className="queue-variance">
-                        {item.variance_amount === null
-                          ? "Variance: MISSING_EVIDENCE"
-                          : `Variance: ${formatSignedDecimalString(item.variance_amount)} ${item.currency}`}
-                      </span>
-                      {selected ? <span className="queue-selected-label">Selected</span> : null}
+
+                    <span className="qp-row-foot">
+                      <span className="qp-invoice">{item.external_invoice_id}</span>
+                      {selected ? <span className="qp-selected-label">Selected</span> : null}
                     </span>
-                    <span className="queue-meta">
-                      <Clock size={12} aria-hidden="true" />
-                      <span>
-                        {item.sla_deadline_at
-                          ? `${formatRelativeTime(item.sla_deadline_at)} · ${formatSlaExact(item.sla_deadline_at)}`
-                          : "No SLA assigned"}
-                      </span>
-                    </span>
+
                     {item.injection_status !== "CLEAN" ? (
-                      <span className="queue-meta tone-blocked">
+                      <span className="qp-injection" title={item.injection_status}>
                         <TriangleExclamationPoint size={12} aria-hidden="true" />
-                        <span>Injection: {item.injection_status}</span>
+                        <span>{readableInjectionStatus(item.injection_status)}</span>
                       </span>
                     ) : null}
                   </a>
@@ -450,11 +687,32 @@ export function QueuePanel({
               );
             })}
           </ul>
+
+          <div className="qp-shortcuts-row">
+            <label className="checkbox-row" htmlFor={`${idPrefix}-shortcuts-enabled`}>
+              <input
+                id={`${idPrefix}-shortcuts-enabled`}
+                type="checkbox"
+                checked={shortcutsEnabled}
+                onChange={(event) => onToggleShortcuts(event.target.checked)}
+              />
+              <span className="small">j/k shortcuts</span>
+            </label>
+            <button
+              type="button"
+              className="link-button"
+              onClick={onOpenShortcutsHelp}
+            >
+              <Keyboard size={14} aria-hidden="true" />
+              Shortcut help
+            </button>
+          </div>
+
           <div className="queue-pagination">
             <span className="small muted tabular">
               {total === 0
                 ? "Showing 0 of 0 cases"
-                : `Showing ${startIndex}–${endIndex} of ${total} cases · page ${page}`}
+                : `Showing ${startIndex}–${endIndex} of ${total} · page ${page}`}
             </span>
             <div className="row">
               <button
