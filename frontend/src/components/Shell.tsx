@@ -1,5 +1,11 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { Lock, Play, TriangleExclamationPoint } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
+import { ChevronDown, ChevronUp, Lock, Play, TriangleExclamationPoint } from "lucide-react";
 import type { ApiClient } from "../api/client";
 import { ApiError, isRequestAborted } from "../api/client";
 import type {
@@ -14,11 +20,32 @@ import { createLinkedAbort } from "../lib/abort";
 import { createIdempotencyKey } from "../lib/keys";
 import {
   apiErrorDetailText,
+  evalStatusLabel,
   formatTimestampWithUtc,
   SCENARIO_OPTIONS,
 } from "../lib/format";
 import { isRoutePath, PRIMARY_ROUTES, type RoutePath } from "../lib/routes";
 import { RlsIsolationBadge } from "./StatusBadge";
+
+const COMPACT_SHELL_QUERY = "(max-width: 639px)";
+
+const ROLE_LABELS: Record<Role, string> = {
+  analyst: "Analyst",
+  finance_approver: "Finance approver",
+  tenant_admin: "Tenant admin",
+  auditor: "Auditor",
+};
+
+function formatRoleLabel(role: Role): string {
+  return ROLE_LABELS[role] ?? role.replace(/_/g, " ");
+}
+
+function readIsCompactViewport(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia(COMPACT_SHELL_QUERY).matches;
+}
 
 interface ShellProps {
   directory: DemoDirectoryResponse;
@@ -70,8 +97,13 @@ export function Shell({
   const [simInFlight, setSimInFlight] = useState(false);
   const [simError, setSimError] = useState<string | null>(null);
   const [pendingIntent, setPendingIntent] = useState<PendingSimIntent | null>(null);
+  const [isCompactViewport, setIsCompactViewport] = useState<boolean>(readIsCompactViewport);
+  const [demoControlsOpen, setDemoControlsOpen] = useState(false);
   const simInFlightRef = useRef(false);
   const mountedRef = useRef(true);
+  const controlsToggleRef = useRef<HTMLButtonElement | null>(null);
+  const sessionDetailsRef = useRef<HTMLDetailsElement | null>(null);
+  const sessionSummaryRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -80,11 +112,30 @@ export function Shell({
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const media = window.matchMedia(COMPACT_SHELL_QUERY);
+    const syncViewport = () => {
+      setIsCompactViewport(media.matches);
+    };
+    syncViewport();
+    if (typeof media.addEventListener === "function") {
+      media.addEventListener("change", syncViewport);
+      return () => media.removeEventListener("change", syncViewport);
+    }
+    media.addListener(syncViewport);
+    return () => media.removeListener(syncViewport);
+  }, []);
+
   const canRunSimulator = session !== null && session.capabilities.run_simulator === true;
   const simulatorLockReason =
     session?.lock_reasons.run_simulator ?? "Requires demo simulator permission";
   const simulatorDisabled =
     !api || !session || contextLoading || !canRunSimulator || simInFlight;
+  const controlsCollapsed = isCompactViewport && !demoControlsOpen;
+  const rlsStatus = scorecard?.rls_verification.status ?? "NOT_VERIFIED";
 
   const handleRunScenario = async () => {
     if (simInFlightRef.current || !api || !session || contextLoading) {
@@ -176,8 +227,42 @@ export function Shell({
     onNavigate(path);
   };
 
+  const handleControlsKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape" && isCompactViewport && demoControlsOpen) {
+      event.preventDefault();
+      setDemoControlsOpen(false);
+      controlsToggleRef.current?.focus();
+    }
+  };
+
+  const handleSessionDetailsKeyDown = (event: ReactKeyboardEvent<HTMLDetailsElement>) => {
+    if (event.key === "Escape" && sessionDetailsRef.current?.open) {
+      event.preventDefault();
+      sessionDetailsRef.current.open = false;
+      sessionSummaryRef.current?.focus();
+    }
+  };
+
   const selectedTenant = directory.tenants.find((tenant) => tenant.slug === selectedTenantSlug);
   const activeRoute: RoutePath | null = isRoutePath(route) ? route : null;
+  const activeTenantName = session ? session.tenant.name : (selectedTenant?.name ?? selectedTenantSlug);
+  const activeTenantCode = session ? session.tenant.short_code : (selectedTenant?.short_code ?? null);
+  const activeRole = session ? session.actor.role : selectedRole;
+  const activeRoleLabel = formatRoleLabel(activeRole);
+  const sessionMatchesSelection =
+    session !== null &&
+    session.tenant.slug === selectedTenantSlug &&
+    session.actor.role === selectedRole;
+  const showLockReason =
+    contextLoading || (!session && !sessionError) || (session !== null && !canRunSimulator);
+  const hasContextStrip =
+    showLockReason ||
+    contextLoading ||
+    Boolean(sessionError) ||
+    simInFlight ||
+    Boolean(pendingIntent && !simError) ||
+    Boolean(simulatorResult && session && !contextLoading) ||
+    Boolean(simError);
 
   return (
     <>
@@ -185,155 +270,256 @@ export function Shell({
         Skip to main content
       </a>
       <header className="shell-header" role="banner">
-        <div className="brand-block">
-          <a
-            className="brand-wordmark"
-            href="/workbench"
-            onClick={(event) => handleNav(event, "/workbench")}
+        <div className="shell-top-row">
+          <div className="brand-block">
+            <a
+              className="brand-wordmark"
+              href="/workbench"
+              onClick={(event) => handleNav(event, "/workbench")}
+            >
+              <svg
+                className="brand-mark"
+                width="24"
+                height="24"
+                viewBox="0 0 80 80"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M6 49Q2 52 6 55L36 70Q40 72 44 70L74 55Q78 52 74 49L40 32Z"
+                  fill="#00784A"
+                />
+                <path
+                  d="M6 37Q2 40 6 43L36 58Q40 60 44 58L74 43Q78 40 74 37L40 20Z"
+                  fill="#89DFB1"
+                />
+                <path
+                  d="M6 25Q2 28 6 31L36 46Q40 48 44 46L74 31Q78 28 74 25L44 10Q40 8 36 10Z"
+                  fill="#FFF3E7"
+                  stroke="#D5C6AC"
+                />
+              </svg>
+              <span>
+                Reconcile<span className="brand-wordmark-accent">OS</span>
+              </span>
+            </a>
+            <span className="demo-badge">
+              Demo<span className="demo-badge-suffix"> environment</span>
+            </span>
+          </div>
+
+          <button
+            ref={controlsToggleRef}
+            type="button"
+            className="btn btn-shell-secondary btn-small shell-controls-toggle"
+            aria-expanded={demoControlsOpen}
+            aria-controls="shell-controls-panel"
+            hidden={!isCompactViewport}
+            onClick={() => setDemoControlsOpen((open) => !open)}
           >
-            <svg
-              className="brand-mark"
-              width="26"
-              height="26"
-              viewBox="0 0 80 80"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path
-                d="M6 49Q2 52 6 55L36 70Q40 72 44 70L74 55Q78 52 74 49L40 32Z"
-                fill="#00784A"
-              />
-              <path
-                d="M6 37Q2 40 6 43L36 58Q40 60 44 58L74 43Q78 40 74 37L40 20Z"
-                fill="#89DFB1"
-              />
-              <path
-                d="M6 25Q2 28 6 31L36 46Q40 48 44 46L74 31Q78 28 74 25L44 10Q40 8 36 10Z"
-                fill="#FFF3E7"
-                stroke="#D5C6AC"
-              />
-            </svg>
-            <span>
-              Reconcile<span className="brand-wordmark-accent">OS</span>
-            </span>
-          </a>
-          <span className="demo-badge">Demo environment</span>
+            <span>Demo controls</span>
+            {demoControlsOpen ? (
+              <ChevronUp size={14} aria-hidden="true" />
+            ) : (
+              <ChevronDown size={14} aria-hidden="true" />
+            )}
+          </button>
         </div>
 
-        <div className="shell-controls">
-          <div className="shell-control-group" role="group" aria-label="Session context">
-            <div className="shell-control">
-              <label htmlFor="tenant-select">Tenant</label>
-              <select
-                id="tenant-select"
-                className="field-input"
-                value={selectedTenantSlug}
-                onChange={(event) => onContextChange(event.target.value, selectedRole)}
-              >
-                {directory.tenants.map((tenant) => (
-                  <option key={tenant.id} value={tenant.slug}>
-                    {tenant.name} ({tenant.short_code})
-                  </option>
-                ))}
-              </select>
+        <div
+          id="shell-controls-panel"
+          className="shell-controls-panel"
+          hidden={controlsCollapsed}
+          onKeyDown={handleControlsKeyDown}
+        >
+          <div className="shell-controls">
+            <div className="shell-control-group" role="group" aria-label="Session context">
+              <div className="shell-control">
+                <label htmlFor="tenant-select">Tenant</label>
+                <select
+                  id="tenant-select"
+                  className="field-input"
+                  value={selectedTenantSlug}
+                  onChange={(event) => onContextChange(event.target.value, selectedRole)}
+                >
+                  {directory.tenants.map((tenant) => (
+                    <option key={tenant.id} value={tenant.slug}>
+                      {tenant.name} ({tenant.short_code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="shell-control">
+                <label htmlFor="role-select">Role</label>
+                <select
+                  id="role-select"
+                  className="field-input"
+                  value={selectedRole}
+                  onChange={(event) =>
+                    onContextChange(selectedTenantSlug, event.target.value as Role)
+                  }
+                >
+                  {directory.roles.map((role) => (
+                    <option key={role} value={role}>
+                      {formatRoleLabel(role)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <div className="shell-control">
-              <label htmlFor="role-select">Role</label>
-              <select
-                id="role-select"
-                className="field-input"
-                value={selectedRole}
-                onChange={(event) => onContextChange(selectedTenantSlug, event.target.value as Role)}
+            <div className="shell-simulator" role="group" aria-label="Demo scenario simulator">
+              <div className="shell-control">
+                <label htmlFor="scenario-select">Scenario</label>
+                <select
+                  id="scenario-select"
+                  className="field-input"
+                  value={scenarioId}
+                  disabled={simInFlight || contextLoading}
+                  onChange={(event) => setScenarioId(event.target.value as ScenarioId)}
+                >
+                  {SCENARIO_OPTIONS.map((scenario) => (
+                    <option key={scenario.id} value={scenario.id}>
+                      {scenario.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                className="btn btn-shell-primary"
+                onClick={() => void handleRunScenario()}
+                disabled={simulatorDisabled}
+                aria-label="Run scenario"
+                aria-describedby={
+                  !contextLoading && session && !canRunSimulator
+                    ? "simulator-lock-reason"
+                    : undefined
+                }
               >
-                {directory.roles.map((role) => (
-                  <option key={role} value={role}>
-                    {role}
-                  </option>
-                ))}
-              </select>
+                <Play size={14} aria-hidden="true" />
+                {simInFlight ? "Running scenario..." : "Run scenario"}
+              </button>
             </div>
           </div>
 
-          <div className="shell-simulator" role="group" aria-label="Demo scenario simulator">
-            <div className="shell-control">
-              <label htmlFor="scenario-select">Scenario</label>
-              <select
-                id="scenario-select"
-                className="field-input"
-                value={scenarioId}
-                disabled={simInFlight || contextLoading}
-                onChange={(event) => setScenarioId(event.target.value as ScenarioId)}
-              >
-                {SCENARIO_OPTIONS.map((scenario) => (
-                  <option key={scenario.id} value={scenario.id}>
-                    {scenario.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button
-              type="button"
-              className="btn btn-shell-primary"
-              onClick={() => void handleRunScenario()}
-              disabled={simulatorDisabled}
-              aria-label="Run scenario"
-              aria-describedby={
-                !contextLoading && !canRunSimulator ? "simulator-lock-reason" : undefined
-              }
-            >
-              <Play size={14} aria-hidden="true" />
-              {simInFlight ? "Running scenario..." : "Run scenario"}
-            </button>
+          <div className="shell-rls">
+            <RlsIsolationBadge status={rlsStatus} />
           </div>
         </div>
-
-        <div className="shell-rls">
-          <RlsIsolationBadge status={scorecard?.rls_verification.status ?? "NOT_VERIFIED"} />
-        </div>
-
-        {contextLoading ? (
-          <div className="header-lock-reason" role="status" aria-live="polite">
-            <Lock size={14} aria-hidden="true" />
-            <span>
-              Switching tenant context; mutations locked until the new authorized session resolves.
-            </span>
-          </div>
-        ) : !session ? (
-          <div className="header-lock-reason">
-            <Lock size={14} aria-hidden="true" />
-            <span>Authorized session required before mutations can run.</span>
-          </div>
-        ) : !canRunSimulator ? (
-          <div className="header-lock-reason" id="simulator-lock-reason">
-            <Lock size={14} aria-hidden="true" />
-            <span>Simulator locked: {simulatorLockReason}</span>
-          </div>
-        ) : null}
       </header>
 
-      <nav className="primary-nav" aria-label="Primary">
-        {PRIMARY_ROUTES.map((item) => (
-          <a
-            key={item.path}
-            href={item.path}
-            className="nav-link"
-            aria-current={activeRoute === item.path ? "page" : undefined}
-            onClick={(event) => handleNav(event, item.path)}
-          >
-            {item.label}
-          </a>
-        ))}
-      </nav>
+      <div className="shell-nav-row">
+        <nav className="primary-nav" aria-label="Primary">
+          {PRIMARY_ROUTES.map((item) => (
+            <a
+              key={item.path}
+              href={item.path}
+              className="nav-link"
+              aria-current={activeRoute === item.path ? "page" : undefined}
+              onClick={(event) => handleNav(event, item.path)}
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
 
-      {contextLoading || sessionError || session || simError ? (
+        <div className="session-context-bar">
+          <span
+            className={`session-context-summary break-anywhere${
+              sessionMatchesSelection ? " session-context-compact-only" : ""
+            }`}
+            aria-live="polite"
+          >
+            <span className="session-context-tenant">
+              <strong>{activeTenantName}</strong>
+              {activeTenantCode ? (
+                <span className="mono context-code"> ({activeTenantCode})</span>
+              ) : null}
+            </span>
+            <span className="session-context-role">{activeRoleLabel}</span>
+          </span>
+
+          {session && !contextLoading ? (
+            <details
+              ref={sessionDetailsRef}
+              className="shell-details session-details"
+              onKeyDown={handleSessionDetailsKeyDown}
+            >
+              <summary
+                ref={sessionSummaryRef}
+                className="shell-details-summary"
+                aria-label="Details: session and RLS"
+              >
+                <span className="summary-label-desktop">Session &amp; RLS details</span>
+                <span className="summary-label-compact">Details</span>
+              </summary>
+              <div className="shell-details-body">
+                <dl className="shell-details-grid">
+                  <dt>Tenant</dt>
+                  <dd className="break-anywhere">
+                    {session.tenant.name}{" "}
+                    <span className="mono context-code">({session.tenant.short_code})</span>
+                  </dd>
+                  <dt>Role</dt>
+                  <dd className="break-anywhere">
+                    {formatRoleLabel(session.actor.role)}{" "}
+                    <span className="mono muted">({session.actor.role})</span>
+                  </dd>
+                  <dt>Actor</dt>
+                  <dd className="mono break-anywhere">{session.actor.sub}</dd>
+                  <dt>Session expires</dt>
+                  <dd className="tabular">{formatTimestampWithUtc(session.expires_at)}</dd>
+                  <dt>RLS isolation</dt>
+                  <dd>{evalStatusLabel(rlsStatus)}</dd>
+                  {scorecard ? (
+                    <>
+                      <dt>RLS suite</dt>
+                      <dd className="mono break-anywhere">
+                        {scorecard.rls_verification.suite_revision ?? "not recorded"}
+                      </dd>
+                      <dt>Tested tenants</dt>
+                      <dd className="break-anywhere">
+                        {scorecard.rls_verification.tested_tenants.length > 0
+                          ? scorecard.rls_verification.tested_tenants.join(", ")
+                          : "none"}
+                      </dd>
+                      <dt>Last RLS run</dt>
+                      <dd className="tabular">
+                        {scorecard.rls_verification.last_run_at
+                          ? formatTimestampWithUtc(scorecard.rls_verification.last_run_at)
+                          : "never"}
+                      </dd>
+                    </>
+                  ) : null}
+                </dl>
+              </div>
+            </details>
+          ) : null}
+        </div>
+      </div>
+
+      {hasContextStrip ? (
         <div className="context-strip">
           {contextLoading ? (
-            <div className="context-primary">
+            <div className="header-lock-reason" role="status" aria-live="polite">
+              <Lock size={14} aria-hidden="true" />
               <span>
-                Authorizing tenant {selectedTenant?.name ?? selectedTenantSlug} as{" "}
-                <span className="mono">{selectedRole}</span>...
+                Switching tenant context to {selectedTenant?.name ?? selectedTenantSlug} as{" "}
+                {formatRoleLabel(selectedRole)}; mutations locked until the authorized session
+                resolves.
               </span>
+            </div>
+          ) : !session && !sessionError ? (
+            <div className="header-lock-reason">
+              <Lock size={14} aria-hidden="true" />
+              <span>Authorized session required before mutations can run.</span>
+            </div>
+          ) : session && !canRunSimulator ? (
+            <div className="header-lock-reason" id="simulator-lock-reason">
+              <Lock size={14} aria-hidden="true" />
+              <span>Simulator locked: {simulatorLockReason}</span>
             </div>
           ) : null}
           {sessionError && !contextLoading ? (
@@ -350,61 +536,25 @@ export function Shell({
               </div>
             </div>
           ) : null}
-          {session && !contextLoading ? (
-            <div className="context-summary-row">
-              <span role="status" aria-live="polite" className="context-primary break-anywhere">
-                <span className="context-item">
-                  <span className="context-label">Tenant</span>{" "}
-                  <strong>{session.tenant.name}</strong>{" "}
-                  <span className="mono context-code">{session.tenant.short_code}</span>
-                </span>
-                <span className="context-sep" aria-hidden="true">
-                  ·
-                </span>
-                <span className="context-item">
-                  <span className="context-label">Role</span>{" "}
-                  <span className="mono">{session.actor.role}</span>
-                </span>
-                <span className="context-sep" aria-hidden="true">
-                  ·
-                </span>
-                <span className="context-item">
-                  <span className="context-label">Expires</span>{" "}
-                  <span className="tabular">{formatTimestampWithUtc(session.expires_at)}</span>
-                </span>
+          {simInFlight ? (
+            <div className="context-primary" role="status" aria-live="polite">
+              <span>
+                Launching scenario <span className="mono">{scenarioId}</span>; awaiting server
+                response.
               </span>
-
-              <details className="shell-details">
-                <summary className="shell-details-summary">Session &amp; RLS details</summary>
-                <div className="shell-details-body">
-                  <dl className="shell-details-grid">
-                    <dt>Actor</dt>
-                    <dd className="mono break-anywhere">{session.actor.sub}</dd>
-                    <dt>Session expires</dt>
-                    <dd className="tabular">{formatTimestampWithUtc(session.expires_at)}</dd>
-                    {scorecard ? (
-                      <>
-                        <dt>RLS suite</dt>
-                        <dd className="mono break-anywhere">
-                          {scorecard.rls_verification.suite_revision ?? "not recorded"}
-                        </dd>
-                        <dt>Tested tenants</dt>
-                        <dd className="break-anywhere">
-                          {scorecard.rls_verification.tested_tenants.length > 0
-                            ? scorecard.rls_verification.tested_tenants.join(", ")
-                            : "none"}
-                        </dd>
-                        <dt>Last RLS run</dt>
-                        <dd className="tabular">
-                          {scorecard.rls_verification.last_run_at
-                            ? formatTimestampWithUtc(scorecard.rls_verification.last_run_at)
-                            : "never"}
-                        </dd>
-                      </>
-                    ) : null}
-                  </dl>
-                </div>
-              </details>
+            </div>
+          ) : null}
+          {pendingIntent && !simInFlight && !simError ? (
+            <div className="banner banner-review stretch" role="status" aria-live="polite">
+              <TriangleExclamationPoint size={16} aria-hidden="true" />
+              <div className="banner-body">
+                <strong>Pending scenario launch</strong>
+                <span className="break-anywhere">
+                  Scenario <span className="mono">{pendingIntent.scenarioId}</span> has an
+                  unresolved launch attempt (key <span className="mono">{pendingIntent.key}</span>).
+                  Open Demo controls and retry with the same scenario to reconcile.
+                </span>
+              </div>
             </div>
           ) : null}
           {simulatorResult && session && !contextLoading ? (
